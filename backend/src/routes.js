@@ -162,9 +162,15 @@ router.get('/student/profile',auth,allow('STUDENT'),asyncHandler(async(req,res)=
  if(!r[0])return res.status(404).json({message:'Student profile not found'});res.json(r[0]);
 }));
 router.get('/student/attendance',auth,allow('STUDENT'),asyncHandler(async(req,res)=>{
- const {month}=req.query;let sql=`SELECT x.session_date,sub.name subject_name,a.status,x.period_label FROM attendance a
+ const {month,subjectId,status}=req.query;
+ if(month && !/^\d{4}-\d{2}$/.test(month)) return res.status(400).json({message:'Month must use YYYY-MM format'});
+ if(status && !['PRESENT','ABSENT','LATE'].includes(status)) return res.status(400).json({message:'Invalid attendance status filter'});
+ let sql=`SELECT x.session_date,sub.id subject_id,sub.name subject_name,a.status,x.period_label FROM attendance a
  JOIN students s ON s.id=a.student_id JOIN attendance_sessions x ON x.id=a.session_id JOIN subjects sub ON sub.id=x.subject_id
- WHERE s.user_id=?`;const p=[req.user.id];if(month&&/^\d{4}-\d{2}$/.test(month)){sql+=' AND DATE_FORMAT(x.session_date,"%Y-%m")=?';p.push(month)}
+ WHERE s.user_id=?`;const p=[req.user.id];
+ if(month){sql+=' AND DATE_FORMAT(x.session_date,"%Y-%m")=?';p.push(month);}
+ if(subjectId){sql+=' AND sub.id=?';p.push(subjectId);}
+ if(status){sql+=' AND a.status=?';p.push(status);}
  sql+=' ORDER BY x.session_date DESC,sub.name';const [r]=await db.query(sql,p);res.json(r);
 }));
 router.get('/student/summary',auth,allow('STUDENT'),asyncHandler(async(req,res)=>{
@@ -173,7 +179,18 @@ router.get('/student/summary',auth,allow('STUDENT'),asyncHandler(async(req,res)=
  ROUND(100*SUM(a.status='PRESENT')/NULLIF(COUNT(*),0),1) percentage
  FROM attendance a JOIN students s ON s.id=a.student_id JOIN attendance_sessions x ON x.id=a.session_id
  JOIN subjects sub ON sub.id=x.subject_id WHERE s.user_id=? GROUP BY sub.id,sub.name ORDER BY sub.name`,[req.user.id]);
- res.json(r.map(x=>({...x,percentage:Number(x.percentage||0),warning:x.percentage>=75?'GREEN':x.percentage>=65?'ORANGE':'RED'})));
+ res.json(r.map(x=>{
+   const pct = Number(x.percentage || 0);
+   return {
+     ...x,
+     conducted: Number(x.conducted || 0),
+     present: Number(x.present || 0),
+     absent: Number(x.absent || 0),
+     late: Number(x.late || 0),
+     percentage: pct,
+     warning: pct >= 75 ? 'GREEN' : pct >= 65 ? 'ORANGE' : 'RED'
+   };
+ }));
 }));
 
 module.exports = router;
