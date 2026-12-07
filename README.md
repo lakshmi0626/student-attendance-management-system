@@ -14,7 +14,13 @@ Create the database and tables using the included SQL script:
 mysql -u root -p < database/schema.sql
 ```
 
-Update `backend/.env` from `backend/.env.example` with your MySQL credentials and a long random JWT secret.
+Optionally load sample departments, classes, subjects, and demo accounts (`Demo@12345`) for local testing:
+
+```bash
+mysql -u root -p < database/seed.sql
+```
+
+Update `backend/.env` from `backend/.env.example` with your MySQL credentials and a long random `JWT_SECRET` (at least 32 characters). You can also configure `DB_POOL_LIMIT` and comma-separated `CORS_ORIGIN` values.
 
 ## 2. Start the backend
 ```bash
@@ -40,6 +46,20 @@ npm run dev
 ```
 Frontend: `http://localhost:5173`
 
+## 4. Verification & tests
+Run backend unit tests and syntax checks:
+```bash
+cd backend
+npm test
+npm run check
+```
+
+Build the production frontend bundle:
+```bash
+cd frontend
+npm run build
+```
+
 ## Roles and first-use workflow
 1. Sign in as admin.
 2. Create departments, classes, subjects, faculty, and students.
@@ -52,17 +72,17 @@ Frontend: `http://localhost:5173`
 - Passwords are hashed with bcrypt.
 - JWT authentication is required for protected API routes.
 - Role checks are enforced by middleware and resource ownership is checked for faculty attendance.
-- Attendance is unique per student, session, and subject; duplicate submissions are rejected.
+- Attendance is unique per student, session, and subject; duplicate submissions update the existing session idempotently.
 - Attendance percentage uses `Present / Conducted × 100`. Late is displayed separately and does not count as Present in this calculation.
 - Attendance thresholds: green >= 75%, orange >= 65%, red < 65%.
-- Reports can be filtered by date range, class, and subject and exported as CSV from the UI.
+- Reports can be filtered by date range, class, subject, and department and exported as CSV from the UI.
 - The API validates request bodies and uses parameterized SQL queries.
 
 ## API overview
-- `POST /api/auth/login`
-- `GET /api/auth/me`
-- Admin: `/api/admin/dashboard`, `/api/admin/departments`, `/api/admin/classes`, `/api/admin/subjects`, `/api/admin/faculty`, `/api/admin/students`, `/api/admin/assignments`, `/api/admin/reports`
-- Faculty: `/api/faculty/assignments`, `/api/faculty/students`, `/api/faculty/attendance`, `/api/faculty/attendance/:sessionId`
+- Auth: `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password`
+- Health: `GET /api/health`
+- Admin: `/api/admin/dashboard`, `/api/admin/departments`, `/api/admin/classes`, `/api/admin/subjects`, `/api/admin/faculty`, `/api/admin/students`, `/api/admin/assignments`, `/api/admin/reports`, `/api/admin/reports/summary`
+- Faculty: `/api/faculty/assignments`, `/api/faculty/students`, `/api/faculty/attendance`, `/api/faculty/attendance/:sessionId`, `/api/faculty/sessions`
 - Student: `/api/student/profile`, `/api/student/attendance`, `/api/student/summary`
 
 ## Security and deployment
