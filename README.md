@@ -1,0 +1,69 @@
+# Student Attendance Management System
+
+A full-stack college attendance application built with React, Express, and MySQL.
+
+## Requirements
+- Node.js 20+
+- MySQL 8+
+- npm
+
+## 1. Database setup
+Create the database and tables using the included SQL script:
+
+```bash
+mysql -u root -p < database/schema.sql
+```
+
+Update `backend/.env` from `backend/.env.example` with your MySQL credentials and a long random JWT secret.
+
+## 2. Start the backend
+```bash
+cd backend
+npm install
+cp .env.example .env
+npm run dev
+```
+Backend: `http://localhost:5000`
+
+On first startup, the API creates a default administrator if the configured admin email does not exist:
+- Email: `admin@college.edu`
+- Password: `Admin@12345`
+
+Change this password immediately after first login. Configure `ADMIN_EMAIL` and `ADMIN_PASSWORD` before first startup to customize it.
+
+## 3. Start the frontend
+In another terminal:
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Frontend: `http://localhost:5173`
+
+## Roles and first-use workflow
+1. Sign in as admin.
+2. Create departments, classes, subjects, faculty, and students.
+3. Create user accounts for faculty and students from their respective management forms.
+4. Assign faculty to a class and subject.
+5. Faculty signs in, selects the assigned class/subject/date, and marks attendance.
+6. Students sign in to view their own attendance and subject-wise percentages.
+
+## Important implementation notes
+- Passwords are hashed with bcrypt.
+- JWT authentication is required for protected API routes.
+- Role checks are enforced by middleware and resource ownership is checked for faculty attendance.
+- Attendance is unique per student, session, and subject; duplicate submissions are rejected.
+- Attendance percentage uses `Present / Conducted × 100`. Late is displayed separately and does not count as Present in this calculation.
+- Attendance thresholds: green >= 75%, orange >= 65%, red < 65%.
+- Reports can be filtered by date range, class, and subject and exported as CSV from the UI.
+- The API validates request bodies and uses parameterized SQL queries.
+
+## API overview
+- `POST /api/auth/login`
+- `GET /api/auth/me`
+- Admin: `/api/admin/dashboard`, `/api/admin/departments`, `/api/admin/classes`, `/api/admin/subjects`, `/api/admin/faculty`, `/api/admin/students`, `/api/admin/assignments`, `/api/admin/reports`
+- Faculty: `/api/faculty/assignments`, `/api/faculty/students`, `/api/faculty/attendance`, `/api/faculty/attendance/:sessionId`
+- Student: `/api/student/profile`, `/api/student/attendance`, `/api/student/summary`
+
+## Security and deployment
+Use HTTPS in production, set a unique high-entropy `JWT_SECRET`, restrict `CORS_ORIGIN`, use a least-privilege MySQL account, and never commit `.env`. This starter is suitable for local development and further institution-specific hardening; review privacy, retention, backups, and audit requirements before production deployment.

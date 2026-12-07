@@ -1,0 +1,179 @@
+const router = require('express').Router();
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const db = require('./db');
+const { auth, allow, asyncHandler } = require('./middleware');
+
+const valid = (v, max=150) => typeof v === 'string' && v.trim().length > 0 && v.trim().length <= max;
+const emailOk = v => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v || '');
+const roleRoute = (role, path, handler) => router[ 'get' ](path, auth, allow(role, 'ADMIN'), asyncHandler(handler));
+
+router.post('/auth/login', asyncHandler(async (req,res) => {
+  const { email, password } = req.body || {};
+  if (!emailOk(email) || !valid(password, 200)) return res.status(400).json({message:'Enter a valid email and password'});
+  const [rows] = await db.query('SELECT id,name,email,password_hash,role,active FROM users WHERE email=?', [email.toLowerCase()]);
+  const u = rows[0];
+  if (!u || !u.active || !(await bcrypt.compare(password, u.password_hash))) return res.status(401).json({message:'Invalid email or password'});
+  const token = jwt.sign({id:u.id, name:u.name, email:u.email, role:u.role}, process.env.JWT_SECRET, {expiresIn:process.env.JWT_EXPIRES_IN || '8h'});
+  res.json({token,user:{id:u.id,name:u.name,email:u.email,role:u.role}});
+}));
+router.get('/auth/me', auth, asyncHandler(async(req,res)=>{
+  const [r]=await db.query('SELECT id,name,email,role FROM users WHERE id=? AND active=1',[req.user.id]);
+  if(!r[0]) return res.status(401).json({message:'Account unavailable'});
+  res.json({user:r[0]});
+}));
+
+// Admin overview
+router.get('/admin/dashboard', auth, allow('ADMIN'), asyncHandler(async(req,res)=>{
+  const [[s]] = await db.query('SELECT COUNT(*) total FROM students');
+  const [[f]] = await db.query('SELECT COUNT(*) total FROM faculty');
+  const [[c]] = await db.query('SELECT COUNT(*) total FROM classes');
+  const [[today]] = await db.query(`SELECT SUM(a.status='PRESENT') present, SUM(a.status='ABSENT') absent,
+    COUNT(*) total FROM attendance a JOIN attendance_sessions x ON x.id=a.session_id WHERE x.session_date=CURDATE()`);
+  const [[overall]] = await db.query(`SELECT SUM(a.status='PRESENT') present, COUNT(*) total FROM attendance a`);
+  const [trend] = await db.query(`SELECT x.session_date date, SUM(a.status='PRESENT') present, COUNT(*) total
+    FROM attendance a JOIN attendance_sessions x ON x.id=a.session_id
+    WHERE x.session_date >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) GROUP BY x.session_date ORDER BY x.session_date`);
+  const [recent] = await db.query(`SELECT u.name student_name, a.status, x.session_date, sub.name subject_name
+    FROM attendance a JOIN students st ON st.id=a.student_id JOIN users u ON u.id=st.user_id
+    JOIN attendance_sessions x ON x.id=a.session_id JOIN subjects sub ON sub.id=x.subject_id
+    ORDER BY a.updated_at DESC LIMIT 8`);
+  res.json({students:s.total,faculty:f.total,classes:c.total,present:Number(today.present||0),absent:Number(today.absent||0),
+    overallPercentage:overall.total?Math.round(overall.present/overall.total*1000)/10:0,trend,recent});
+}));
+
+// Generic admin resource endpoints
+const resources = {
+ departments:{table:'departments',fields:['name','code'],select:'id,name,code'},
+ classes:{table:'classes',fields:['department_id','year_level','section','academic_year'],select:'id,department_id,year_level,section,academic_year'},
+ subjects:{table:'subjects',fields:['department_id','code','name','semester'],select:'id,department_id,code,name,semester'},
+};
+for (const [key,cfg] of Object.entries(resources)) {
+ router.get(`/admin/${key}`,auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
+   const [rows]=await db.query(`SELECT ${cfg.select} FROM ${cfg.table} ORDER BY id DESC`); res.json(rows);
+ }));
+ router.post(`/admin/${key}`,auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
+   const vals=cfg.fields.map(k=>req.body[k]);
+   if(vals.some(v=>v===undefined||v===null||String(v).trim()==='')) return res.status(400).json({message:'All fields are required'});
+   const [r]=await db.query(`INSERT INTO ${cfg.table} (${cfg.fields.join(',')}) VALUES (${cfg.fields.map(()=>'?').join(',')})`,vals);
+   res.status(201).json({id:r.insertId,message:'Created successfully'});
+ }));
+ router.put(`/admin/${key}/:id`,auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
+   const vals=cfg.fields.map(k=>req.body[k]);
+   if(vals.some(v=>v===undefined||v===null||String(v).trim()==='')) return res.status(400).json({message:'All fields are required'});
+   await db.query(`UPDATE ${cfg.table} SET ${cfg.fields.map(k=>`${k}=?`).join(',')} WHERE id=?`,[...vals,req.params.id]); res.json({message:'Updated successfully'});
+ }));
+ router.delete(`/admin/${key}/:id`,auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
+   await db.query(`DELETE FROM ${cfg.table} WHERE id=?`,[req.params.id]); res.json({message:'Deleted successfully'});
+ }));
+}
+
+router.get('/admin/students',auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
+ const [rows]=await db.query(`SELECT s.id,s.roll_number,s.phone,u.name,u.email,s.department_id,s.class_id,d.name department_name,
+ c.year_level,c.section FROM students s JOIN users u ON u.id=s.user_id JOIN departments d ON d.id=s.department_id JOIN classes c ON c.id=s.class_id ORDER BY s.id DESC`);
+ res.json(rows);
+}));
+router.post('/admin/students',auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
+ const {name,email,password,roll_number,department_id,class_id,phone}=req.body;
+ if(!valid(name)||!emailOk(email)||!valid(password,100)||password.length<8||!valid(roll_number,40)||!department_id||!class_id) return res.status(400).json({message:'Provide valid student details; password must be at least 8 characters'});
+ const conn=await db.getConnection();
+ try { await conn.beginTransaction(); const hash=await bcrypt.hash(password,12);
+ const [u]=await conn.query('INSERT INTO users(name,email,password_hash,role) VALUES(?,?,?,?)',[name.trim(),email.toLowerCase(),hash,'STUDENT']);
+ await conn.query('INSERT INTO students(user_id,roll_number,department_id,class_id,phone) VALUES(?,?,?,?,?)',[u.insertId,roll_number,department_id,class_id,phone||null]);
+ await conn.commit(); res.status(201).json({message:'Student created'}); } catch(e){await conn.rollback();throw e;} finally{conn.release();}
+}));
+router.put('/admin/students/:id',auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
+ const {name,email,roll_number,department_id,class_id,phone}=req.body;
+ if(!valid(name)||!emailOk(email)||!valid(roll_number,40)||!department_id||!class_id) return res.status(400).json({message:'Invalid student details'});
+ await db.query(`UPDATE students s JOIN users u ON u.id=s.user_id SET u.name=?,u.email=?,s.roll_number=?,s.department_id=?,s.class_id=?,s.phone=? WHERE s.id=?`,
+ [name,email.toLowerCase(),roll_number,department_id,class_id,phone||null,req.params.id]); res.json({message:'Student updated'});
+}));
+router.delete('/admin/students/:id',auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
+ await db.query('DELETE u FROM users u JOIN students s ON s.user_id=u.id WHERE s.id=?',[req.params.id]);res.json({message:'Student deleted'});
+}));
+router.get('/admin/faculty',auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
+ const [r]=await db.query(`SELECT f.id,f.employee_code,f.department_id,f.phone,u.name,u.email,d.name department_name FROM faculty f JOIN users u ON u.id=f.user_id JOIN departments d ON d.id=f.department_id ORDER BY f.id DESC`);res.json(r);
+}));
+router.post('/admin/faculty',auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
+ const {name,email,password,employee_code,department_id,phone}=req.body;
+ if(!valid(name)||!emailOk(email)||!valid(password,100)||password.length<8||!valid(employee_code,40)||!department_id) return res.status(400).json({message:'Provide valid faculty details; password must be at least 8 characters'});
+ const conn=await db.getConnection();try{await conn.beginTransaction();const hash=await bcrypt.hash(password,12);
+ const [u]=await conn.query('INSERT INTO users(name,email,password_hash,role) VALUES(?,?,?,?)',[name,email.toLowerCase(),hash,'FACULTY']);
+ await conn.query('INSERT INTO faculty(user_id,employee_code,department_id,phone) VALUES(?,?,?,?)',[u.insertId,employee_code,department_id,phone||null]);await conn.commit();res.status(201).json({message:'Faculty created'});
+ }catch(e){await conn.rollback();throw e;}finally{conn.release();}
+}));
+router.delete('/admin/faculty/:id',auth,allow('ADMIN'),asyncHandler(async(req,res)=>{await db.query('DELETE u FROM users u JOIN faculty f ON f.user_id=u.id WHERE f.id=?',[req.params.id]);res.json({message:'Faculty deleted'});}));
+router.get('/admin/assignments',auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
+ const [r]=await db.query(`SELECT a.id,a.faculty_id,a.class_id,a.subject_id,u.name faculty_name,sub.name subject_name,c.year_level,c.section,d.name department_name
+ FROM faculty_assignments a JOIN faculty f ON f.id=a.faculty_id JOIN users u ON u.id=f.user_id JOIN subjects sub ON sub.id=a.subject_id
+ JOIN classes c ON c.id=a.class_id JOIN departments d ON d.id=c.department_id ORDER BY a.id DESC`);res.json(r);
+}));
+router.post('/admin/assignments',auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
+ const {faculty_id,class_id,subject_id}=req.body;if(!faculty_id||!class_id||!subject_id)return res.status(400).json({message:'All assignment fields are required'});
+ await db.query('INSERT INTO faculty_assignments(faculty_id,class_id,subject_id) VALUES(?,?,?)',[faculty_id,class_id,subject_id]);res.status(201).json({message:'Assignment created'});
+}));
+router.delete('/admin/assignments/:id',auth,allow('ADMIN'),asyncHandler(async(req,res)=>{await db.query('DELETE FROM faculty_assignments WHERE id=?',[req.params.id]);res.json({message:'Assignment deleted'});}));
+router.get('/admin/reports',auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
+ const {from,to,classId,subjectId}=req.query;let sql=`SELECT u.name student_name,s.roll_number,sub.name subject_name,x.session_date,a.status,c.year_level,c.section FROM attendance a
+ JOIN students s ON s.id=a.student_id JOIN users u ON u.id=s.user_id JOIN attendance_sessions x ON x.id=a.session_id
+ JOIN subjects sub ON sub.id=x.subject_id JOIN classes c ON c.id=x.class_id WHERE 1=1`;const p=[];
+ if(from){sql+=' AND x.session_date>=?';p.push(from)}if(to){sql+=' AND x.session_date<=?';p.push(to)}
+ if(classId){sql+=' AND x.class_id=?';p.push(classId)}if(subjectId){sql+=' AND x.subject_id=?';p.push(subjectId)}
+ sql+=' ORDER BY x.session_date DESC,u.name';const [r]=await db.query(sql,p);res.json(r);
+}));
+
+// Faculty endpoints
+router.get('/faculty/assignments',auth,allow('FACULTY'),asyncHandler(async(req,res)=>{
+ const [r]=await db.query(`SELECT a.id,c.id class_id,c.year_level,c.section,c.academic_year,d.name department_name,
+ sub.id subject_id,sub.name subject_name,sub.code FROM faculty f JOIN faculty_assignments a ON a.faculty_id=f.id
+ JOIN classes c ON c.id=a.class_id JOIN departments d ON d.id=c.department_id JOIN subjects sub ON sub.id=a.subject_id
+ WHERE f.user_id=? ORDER BY c.year_level,sub.name`,[req.user.id]);res.json(r);
+}));
+router.get('/faculty/students',auth,allow('FACULTY'),asyncHandler(async(req,res)=>{
+ const {classId}=req.query;if(!classId)return res.status(400).json({message:'classId is required'});
+ const [allowed]=await db.query('SELECT id FROM faculty_assignments a JOIN faculty f ON f.id=a.faculty_id WHERE f.user_id=? AND a.class_id=?',[req.user.id,classId]);
+ if(!allowed.length)return res.status(403).json({message:'Class not assigned to you'});
+ const [r]=await db.query(`SELECT s.id student_id,s.roll_number,u.name FROM students s JOIN users u ON u.id=s.user_id WHERE s.class_id=? ORDER BY s.roll_number`,[classId]);res.json(r);
+}));
+router.post('/faculty/attendance',auth,allow('FACULTY'),asyncHandler(async(req,res)=>{
+ const {class_id,subject_id,session_date,period_label='Regular',records}=req.body;
+ if(!class_id||!subject_id||!/^\d{4}-\d{2}-\d{2}$/.test(session_date||'')||!Array.isArray(records)||!records.length)return res.status(400).json({message:'Invalid attendance session'});
+ const [[f]]=await db.query('SELECT id FROM faculty WHERE user_id=?',[req.user.id]);if(!f)return res.status(403).json({message:'Faculty profile not found'});
+ const [a]=await db.query('SELECT id FROM faculty_assignments WHERE faculty_id=? AND class_id=? AND subject_id=?',[f.id,class_id,subject_id]);if(!a.length)return res.status(403).json({message:'You are not assigned to this class and subject'});
+ const conn=await db.getConnection();try{await conn.beginTransaction();
+ const [ss]=await conn.query('INSERT INTO attendance_sessions(class_id,subject_id,faculty_id,session_date,period_label) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)',[class_id,subject_id,f.id,session_date,period_label]);
+ const sessionId=ss.insertId;
+ const [students]=await conn.query('SELECT id FROM students WHERE class_id=?',[class_id]);const allowedIds=new Set(students.map(x=>Number(x.id)));
+ for(const rec of records){if(!allowedIds.has(Number(rec.student_id))||!['PRESENT','ABSENT','LATE'].includes(rec.status))throw Object.assign(new Error('Invalid student or attendance status'),{status:400});
+ await conn.query(`INSERT INTO attendance(session_id,student_id,status,marked_by) VALUES(?,?,?,?)
+ ON DUPLICATE KEY UPDATE status=VALUES(status),marked_by=VALUES(marked_by)`,[sessionId,rec.student_id,rec.status,f.id]);}
+ await conn.commit();res.status(201).json({message:'Attendance saved successfully',sessionId});
+ }catch(e){await conn.rollback();throw e;}finally{conn.release();}
+}));
+router.get('/faculty/attendance/:sessionId',auth,allow('FACULTY'),asyncHandler(async(req,res)=>{
+ const [r]=await db.query(`SELECT a.student_id,a.status,s.roll_number,u.name FROM attendance a JOIN students s ON s.id=a.student_id JOIN users u ON u.id=s.user_id
+ JOIN attendance_sessions x ON x.id=a.session_id JOIN faculty f ON f.id=x.faculty_id WHERE x.id=? AND f.user_id=?`,[req.params.sessionId,req.user.id]);res.json(r);
+}));
+
+// Student self-service
+router.get('/student/profile',auth,allow('STUDENT'),asyncHandler(async(req,res)=>{
+ const [r]=await db.query(`SELECT u.name,u.email,s.roll_number,s.phone,d.name department_name,c.year_level,c.section,c.academic_year
+ FROM students s JOIN users u ON u.id=s.user_id JOIN departments d ON d.id=s.department_id JOIN classes c ON c.id=s.class_id WHERE u.id=?`,[req.user.id]);
+ if(!r[0])return res.status(404).json({message:'Student profile not found'});res.json(r[0]);
+}));
+router.get('/student/attendance',auth,allow('STUDENT'),asyncHandler(async(req,res)=>{
+ const {month}=req.query;let sql=`SELECT x.session_date,sub.name subject_name,a.status,x.period_label FROM attendance a
+ JOIN students s ON s.id=a.student_id JOIN attendance_sessions x ON x.id=a.session_id JOIN subjects sub ON sub.id=x.subject_id
+ WHERE s.user_id=?`;const p=[req.user.id];if(month&&/^\d{4}-\d{2}$/.test(month)){sql+=' AND DATE_FORMAT(x.session_date,"%Y-%m")=?';p.push(month)}
+ sql+=' ORDER BY x.session_date DESC,sub.name';const [r]=await db.query(sql,p);res.json(r);
+}));
+router.get('/student/summary',auth,allow('STUDENT'),asyncHandler(async(req,res)=>{
+ const [r]=await db.query(`SELECT sub.id subject_id,sub.name subject_name,COUNT(*) conducted,
+ SUM(a.status='PRESENT') present,SUM(a.status='ABSENT') absent,SUM(a.status='LATE') late,
+ ROUND(100*SUM(a.status='PRESENT')/NULLIF(COUNT(*),0),1) percentage
+ FROM attendance a JOIN students s ON s.id=a.student_id JOIN attendance_sessions x ON x.id=a.session_id
+ JOIN subjects sub ON sub.id=x.subject_id WHERE s.user_id=? GROUP BY sub.id,sub.name ORDER BY sub.name`,[req.user.id]);
+ res.json(r.map(x=>({...x,percentage:Number(x.percentage||0),warning:x.percentage>=75?'GREEN':x.percentage>=65?'ORANGE':'RED'})));
+}));
+
+module.exports = router;
