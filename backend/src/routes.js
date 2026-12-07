@@ -113,13 +113,49 @@ router.post('/admin/assignments',auth,allow('ADMIN'),asyncHandler(async(req,res)
  await db.query('INSERT INTO faculty_assignments(faculty_id,class_id,subject_id) VALUES(?,?,?)',[faculty_id,class_id,subject_id]);res.status(201).json({message:'Assignment created'});
 }));
 router.delete('/admin/assignments/:id',auth,allow('ADMIN'),asyncHandler(async(req,res)=>{await db.query('DELETE FROM faculty_assignments WHERE id=?',[req.params.id]);res.json({message:'Assignment deleted'});}));
+function buildReportWhere(query = {}) {
+  const { from, to, classId, subjectId, departmentId } = query;
+  const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+  if ((from && !isoDate.test(from)) || (to && !isoDate.test(to))) {
+    return { error: 'Dates must use YYYY-MM-DD format' };
+  }
+  if (from && to && from > to) {
+    return { error: 'Start date cannot be after end date' };
+  }
+  const clauses = ['1=1'];
+  const params = [];
+  if (from) { clauses.push('x.session_date>=?'); params.push(from); }
+  if (to) { clauses.push('x.session_date<=?'); params.push(to); }
+  if (classId) { clauses.push('x.class_id=?'); params.push(classId); }
+  if (subjectId) { clauses.push('x.subject_id=?'); params.push(subjectId); }
+  if (departmentId) { clauses.push('c.department_id=?'); params.push(departmentId); }
+  return { whereSql: clauses.join(' AND '), params };
+}
 router.get('/admin/reports',auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
- const {from,to,classId,subjectId}=req.query;let sql=`SELECT u.name student_name,s.roll_number,sub.name subject_name,x.session_date,a.status,c.year_level,c.section FROM attendance a
+ const { whereSql, params, error } = buildReportWhere(req.query);
+ if (error) return res.status(400).json({ message: error });
+ const sql=`SELECT u.name student_name,s.roll_number,sub.name subject_name,x.session_date,a.status,c.year_level,c.section FROM attendance a
  JOIN students s ON s.id=a.student_id JOIN users u ON u.id=s.user_id JOIN attendance_sessions x ON x.id=a.session_id
- JOIN subjects sub ON sub.id=x.subject_id JOIN classes c ON c.id=x.class_id WHERE 1=1`;const p=[];
- if(from){sql+=' AND x.session_date>=?';p.push(from)}if(to){sql+=' AND x.session_date<=?';p.push(to)}
- if(classId){sql+=' AND x.class_id=?';p.push(classId)}if(subjectId){sql+=' AND x.subject_id=?';p.push(subjectId)}
- sql+=' ORDER BY x.session_date DESC,u.name';const [r]=await db.query(sql,p);res.json(r);
+ JOIN subjects sub ON sub.id=x.subject_id JOIN classes c ON c.id=x.class_id WHERE ${whereSql} ORDER BY x.session_date DESC,u.name`;
+ const [r]=await db.query(sql,params);res.json(r);
+}));
+router.get('/admin/reports/summary', auth, allow('ADMIN'), asyncHandler(async (req, res) => {
+  const { whereSql, params, error } = buildReportWhere(req.query);
+  if (error) return res.status(400).json({ message: error });
+  const [[row]] = await db.query(
+    `SELECT COUNT(*) total, SUM(a.status='PRESENT') present, SUM(a.status='ABSENT') absent, SUM(a.status='LATE') late
+     FROM attendance a JOIN attendance_sessions x ON x.id=a.session_id JOIN classes c ON c.id=x.class_id WHERE ${whereSql}`,
+    params
+  );
+  const total = Number(row?.total || 0);
+  const present = Number(row?.present || 0);
+  res.json({
+    total,
+    present,
+    absent: Number(row?.absent || 0),
+    late: Number(row?.late || 0),
+    percentage: total ? Math.round((present / total) * 1000) / 10 : 0
+  });
 }));
 
 // Faculty endpoints
