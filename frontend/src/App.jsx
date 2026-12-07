@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState}from'react';import{Routes,Route,Navigate,useNavigate,NavLink}from'react-router-dom';
 import{LayoutDashboard,Users,GraduationCap,BookOpen,CalendarCheck,FileBarChart,LogOut,Menu,Building2,ClipboardList,Plus,Search,Trash2,RefreshCw,AlertCircle,CheckCircle2}from'lucide-react';
 import{ResponsiveContainer,AreaChart,Area,XAxis,YAxis,Tooltip,CartesianGrid}from'recharts';import api from'./api';
-const moneyDate=()=>new Date().toISOString().slice(0,10);
+const moneyDate=()=>{const now=new Date();now.setMinutes(now.getMinutes()-now.getTimezoneOffset());return now.toISOString().slice(0,10);};
 function App(){const[token,setToken]=useState(localStorage.getItem('attendance_token'));const[user,setUser]=useState(null);
 useEffect(()=>{if(token)api.get('/auth/me').then(r=>setUser(r.data.user)).catch(()=>{localStorage.removeItem('attendance_token');setToken(null)})},[token]);
 const login=async(email,password)=>{const r=await api.post('/auth/login',{email,password});localStorage.setItem('attendance_token',r.data.token);setToken(r.data.token);setUser(r.data.user)};
