@@ -68,19 +68,36 @@ for (const [key,cfg] of Object.entries(resources)) {
  router.get(`/admin/${key}`,auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
    const [rows]=await db.query(`SELECT ${cfg.select} FROM ${cfg.table} ORDER BY id DESC`); res.json(rows);
  }));
+ const parseResourceValues = (body = {}) => {
+   const vals = cfg.fields.map(k => (typeof body[k] === 'string' ? body[k].trim() : body[k]));
+   if (vals.some(v => v === undefined || v === null || String(v).trim() === '')) return { error: 'All fields are required' };
+   if (key === 'classes') {
+     const yl = Number(body.year_level);
+     if (!Number.isInteger(yl) || yl < 1 || yl > 6) return { error: 'Year level must be an integer between 1 and 6' };
+   }
+   if (key === 'subjects') {
+     const sem = Number(body.semester);
+     if (!Number.isInteger(sem) || sem < 1 || sem > 12) return { error: 'Semester must be an integer between 1 and 12' };
+   }
+   return { vals };
+ };
  router.post(`/admin/${key}`,auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
-   const vals=cfg.fields.map(k=>req.body[k]);
-   if(vals.some(v=>v===undefined||v===null||String(v).trim()==='')) return res.status(400).json({message:'All fields are required'});
+   const { vals, error } = parseResourceValues(req.body);
+   if (error) return res.status(400).json({ message: error });
    const [r]=await db.query(`INSERT INTO ${cfg.table} (${cfg.fields.join(',')}) VALUES (${cfg.fields.map(()=>'?').join(',')})`,vals);
    res.status(201).json({id:r.insertId,message:'Created successfully'});
  }));
  router.put(`/admin/${key}/:id`,auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
-   const vals=cfg.fields.map(k=>req.body[k]);
-   if(vals.some(v=>v===undefined||v===null||String(v).trim()==='')) return res.status(400).json({message:'All fields are required'});
-   await db.query(`UPDATE ${cfg.table} SET ${cfg.fields.map(k=>`${k}=?`).join(',')} WHERE id=?`,[...vals,req.params.id]); res.json({message:'Updated successfully'});
+   const { vals, error } = parseResourceValues(req.body);
+   if (error) return res.status(400).json({ message: error });
+   const [r]=await db.query(`UPDATE ${cfg.table} SET ${cfg.fields.map(k=>`${k}=?`).join(',')} WHERE id=?`,[...vals,req.params.id]);
+   if (!r.affectedRows) return res.status(404).json({message:'Record not found'});
+   res.json({message:'Updated successfully'});
  }));
  router.delete(`/admin/${key}/:id`,auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
-   await db.query(`DELETE FROM ${cfg.table} WHERE id=?`,[req.params.id]); res.json({message:'Deleted successfully'});
+   const [r]=await db.query(`DELETE FROM ${cfg.table} WHERE id=?`,[req.params.id]);
+   if (!r.affectedRows) return res.status(404).json({message:'Record not found'});
+   res.json({message:'Deleted successfully'});
  }));
 }
 
