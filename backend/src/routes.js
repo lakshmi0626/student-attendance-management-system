@@ -135,7 +135,23 @@ router.post('/admin/faculty',auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
  await conn.query('INSERT INTO faculty(user_id,employee_code,department_id,phone) VALUES(?,?,?,?)',[u.insertId,employee_code,department_id,phone||null]);await conn.commit();res.status(201).json({message:'Faculty created'});
  }catch(e){await conn.rollback();throw e;}finally{conn.release();}
 }));
-router.delete('/admin/faculty/:id',auth,allow('ADMIN'),asyncHandler(async(req,res)=>{await db.query('DELETE u FROM users u JOIN faculty f ON f.user_id=u.id WHERE f.id=?',[req.params.id]);res.json({message:'Faculty deleted'});}));
+router.put('/admin/faculty/:id', auth, allow('ADMIN'), asyncHandler(async (req, res) => {
+  const { name, email, employee_code, department_id, phone } = req.body || {};
+  if (!valid(name) || !emailOk(email) || !valid(employee_code, 40) || !department_id) {
+    return res.status(400).json({ message: 'Invalid faculty details' });
+  }
+  const [result] = await db.query(
+    `UPDATE faculty f JOIN users u ON u.id=f.user_id SET u.name=?,u.email=?,f.employee_code=?,f.department_id=?,f.phone=? WHERE f.id=?`,
+    [name.trim(), email.trim().toLowerCase(), employee_code.trim(), department_id, phone ? String(phone).trim() : null, req.params.id]
+  );
+  if (!result.affectedRows) return res.status(404).json({ message: 'Faculty member not found' });
+  res.json({ message: 'Faculty updated' });
+}));
+router.delete('/admin/faculty/:id', auth, allow('ADMIN'), asyncHandler(async (req, res) => {
+  const [result] = await db.query('DELETE u FROM users u JOIN faculty f ON f.user_id=u.id WHERE f.id=?', [req.params.id]);
+  if (!result.affectedRows) return res.status(404).json({ message: 'Faculty member not found' });
+  res.json({ message: 'Faculty deleted' });
+}));
 router.get('/admin/assignments',auth,allow('ADMIN'),asyncHandler(async(req,res)=>{
  const [r]=await db.query(`SELECT a.id,a.faculty_id,a.class_id,a.subject_id,u.name faculty_name,sub.name subject_name,c.year_level,c.section,d.name department_name
  FROM faculty_assignments a JOIN faculty f ON f.id=a.faculty_id JOIN users u ON u.id=f.user_id JOIN subjects sub ON sub.id=a.subject_id
