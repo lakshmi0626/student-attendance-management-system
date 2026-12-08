@@ -22,6 +22,22 @@ router.get('/auth/me', auth, asyncHandler(async(req,res)=>{
   if(!r[0]) return res.status(401).json({message:'Account unavailable'});
   res.json({user:r[0]});
 }));
+router.post('/auth/change-password', auth, asyncHandler(async (req, res) => {
+  const { currentPassword, newPassword } = req.body || {};
+  if (!valid(currentPassword, 200) || !valid(newPassword, 100) || newPassword.length < 8) {
+    return res.status(400).json({ message: 'Provide current password and a new password of at least 8 characters' });
+  }
+  if (currentPassword === newPassword) {
+    return res.status(400).json({ message: 'New password must be different from current password' });
+  }
+  const [rows] = await db.query('SELECT password_hash FROM users WHERE id=? AND active=1', [req.user.id]);
+  if (!rows[0] || !(await bcrypt.compare(currentPassword, rows[0].password_hash))) {
+    return res.status(401).json({ message: 'Current password is incorrect' });
+  }
+  const nextHash = await bcrypt.hash(newPassword, 12);
+  await db.query('UPDATE users SET password_hash=? WHERE id=?', [nextHash, req.user.id]);
+  res.json({ message: 'Password updated successfully' });
+}));
 
 // Admin overview
 router.get('/admin/dashboard', auth, allow('ADMIN'), asyncHandler(async(req,res)=>{
