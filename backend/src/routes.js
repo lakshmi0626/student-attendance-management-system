@@ -220,13 +220,22 @@ router.get('/faculty/students',auth,allow('FACULTY'),asyncHandler(async(req,res)
  if(!allowed.length)return res.status(403).json({message:'Class not assigned to you'});
  const [r]=await db.query(`SELECT s.id student_id,s.roll_number,u.name FROM students s JOIN users u ON u.id=s.user_id WHERE s.class_id=? ORDER BY s.roll_number`,[classId]);res.json(r);
 }));
+function isValidCalendarDate(str) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(str || '')) return false;
+  const [y, m, d] = str.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d;
+}
 router.post('/faculty/attendance',auth,allow('FACULTY'),asyncHandler(async(req,res)=>{
- const {class_id,subject_id,session_date,period_label='Regular',records}=req.body;
- if(!class_id||!subject_id||!/^\d{4}-\d{2}-\d{2}$/.test(session_date||'')||!Array.isArray(records)||!records.length)return res.status(400).json({message:'Invalid attendance session'});
+ const {class_id,subject_id,session_date,period_label='Regular',records}=req.body || {};
+ const cleanPeriod = String(period_label || '').trim();
+ if(!class_id||!subject_id||!isValidCalendarDate(session_date)||!valid(cleanPeriod, 30)||!Array.isArray(records)||!records.length){
+   return res.status(400).json({message:'Provide valid class, subject, calendar date, period label (max 30 chars), and records'});
+ }
  const [[f]]=await db.query('SELECT id FROM faculty WHERE user_id=?',[req.user.id]);if(!f)return res.status(403).json({message:'Faculty profile not found'});
  const [a]=await db.query('SELECT id FROM faculty_assignments WHERE faculty_id=? AND class_id=? AND subject_id=?',[f.id,class_id,subject_id]);if(!a.length)return res.status(403).json({message:'You are not assigned to this class and subject'});
  const conn=await db.getConnection();try{await conn.beginTransaction();
- const [ss]=await conn.query('INSERT INTO attendance_sessions(class_id,subject_id,faculty_id,session_date,period_label) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)',[class_id,subject_id,f.id,session_date,period_label]);
+ const [ss]=await conn.query('INSERT INTO attendance_sessions(class_id,subject_id,faculty_id,session_date,period_label) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE id=LAST_INSERT_ID(id)',[class_id,subject_id,f.id,session_date,cleanPeriod]);
  const sessionId=ss.insertId;
  const [students]=await conn.query('SELECT id FROM students WHERE class_id=?',[class_id]);const allowedIds=new Set(students.map(x=>Number(x.id)));
  for(const rec of records){if(!allowedIds.has(Number(rec.student_id))||!['PRESENT','ABSENT','LATE'].includes(rec.status))throw Object.assign(new Error('Invalid student or attendance status'),{status:400});
@@ -235,9 +244,31 @@ router.post('/faculty/attendance',auth,allow('FACULTY'),asyncHandler(async(req,r
  await conn.commit();res.status(201).json({message:'Attendance saved successfully',sessionId});
  }catch(e){await conn.rollback();throw e;}finally{conn.release();}
 }));
+router.get('/faculty/sessions', auth, allow('FACULTY'), asyncHandler(async (req, res) => {
+  const [rows] = await db.query(
+    `SELECT x.id, x.session_date, x.period_label, c.year_level, c.section, sub.name subject_name, sub.code subject_code,
+            COUNT(a.id) total_students,
+            SUM(a.status='PRESENT') present_count,
+            SUM(a.status='ABSENT') absent_count,
+            SUM(a.status='LATE') late_count
+     FROM attendance_sessions x
+     JOIN faculty f ON f.id = x.faculty_id
+     JOIN classes c ON c.id = x.class_id
+     JOIN subjects sub ON sub.id = x.subject_id
+     LEFT JOIN attendance a ON a.session_id = x.id
+     WHERE f.user_id = ?
+     GROUP BY x.id, x.session_date, x.period_label, c.year_level, c.section, sub.name, sub.code
+     ORDER BY x.session_date DESC, x.id DESC
+     LIMIT 50`,
+    [req.user.id]
+  );
+  res.json(rows);
+}));
 router.get('/faculty/attendance/:sessionId',auth,allow('FACULTY'),asyncHandler(async(req,res)=>{
  const [r]=await db.query(`SELECT a.student_id,a.status,s.roll_number,u.name FROM attendance a JOIN students s ON s.id=a.student_id JOIN users u ON u.id=s.user_id
- JOIN attendance_sessions x ON x.id=a.session_id JOIN faculty f ON f.id=x.faculty_id WHERE x.id=? AND f.user_id=?`,[req.params.sessionId,req.user.id]);res.json(r);
+ JOIN attendance_sessions x ON x.id=a.session_id JOIN faculty f ON f.id=x.faculty_id WHERE x.id=? AND f.user_id=?`,[req.params.sessionId,req.user.id]);
+ if(!r.length)return res.status(404).json({message:'Attendance session not found'});
+ res.json(r);
 }));
 
 // Student self-service
