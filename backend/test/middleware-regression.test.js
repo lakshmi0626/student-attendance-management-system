@@ -100,3 +100,8 @@ describe('middleware regression coverage', () => {
     allow('ADMIN', 'FACULTY')({ user: { role: 'FACULTY' } }, mockRes(), () => { nextCalled = true; });
     assert.equal(nextCalled, true);
   });
+  it('rejects a missing positive integer route parameter', () => {
+    const res = mockRes();
+    validatePositiveIntParam()({ params: {} }, res, () => assert.fail('next should not run'));
+    assert.equal(res.statusCode, 400);
+  });
