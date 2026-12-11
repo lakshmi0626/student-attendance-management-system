@@ -158,4 +158,13 @@ describe('API routes', () => {
     assert.equal(res.status, 200);
     assert.deepEqual(res.body.map(x => x.warning), ['GREEN', 'ORANGE', 'RED']);
   });
+
+  it('POST /api/faculty/attendance rejects impossible calendar dates', async () => {
+    const token = jwt.sign({ id: 8, role: 'FACULTY' }, process.env.JWT_SECRET);
+    let queried = false;
+    mockQueryHandler = async () => { queried = true; return [[]]; };
+    const res = await invokeApp(app, { method: 'POST', url: '/api/faculty/attendance', headers: { authorization: `Bearer ${token}` }, body: { class_id: 1, subject_id: 2, session_date: '2026-02-30', records: [{ student_id: 1, status: 'PRESENT' }] } });
+    assert.equal(res.status, 400);
+    assert.equal(queried, false);
+  });
 });
