@@ -22,3 +22,8 @@ describe('middleware regression coverage', () => {
     auth({ headers: {} }, res, () => assert.fail('next should not run'));
     assert.equal(res.statusCode, 401);
   });
+  it('returns 401 for an empty Bearer token', () => {
+    const res = mockRes();
+    auth({ headers: { authorization: 'Bearer ' } }, res, () => assert.fail('next should not run'));
+    assert.equal(res.statusCode, 401);
+  });
