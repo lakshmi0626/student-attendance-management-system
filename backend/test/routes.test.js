@@ -158,4 +158,13 @@ describe('API routes', () => {
     assert.equal(res.status, 200);
     assert.deepEqual(res.body.map(x => x.warning), ['GREEN', 'ORANGE', 'RED']);
   });
+
+  it('GET /api/student/attendance rejects malformed month filters', async () => {
+    const token = jwt.sign({ id: 5, role: 'STUDENT' }, process.env.JWT_SECRET);
+    let queried = false;
+    mockQueryHandler = async () => { queried = true; return [[]]; };
+    const res = await invokeApp(app, { url: '/api/student/attendance?month=2026-2', headers: { authorization: `Bearer ${token}` } });
+    assert.equal(res.status, 400);
+    assert.equal(queried, false);
+  });
 });
