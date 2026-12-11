@@ -120,3 +120,8 @@ describe('middleware regression coverage', () => {
     validatePositiveIntParam()({ params: { id: '2.5' } }, res, () => assert.fail('next should not run'));
     assert.equal(res.statusCode, 400);
   });
+  it('rejects non-numeric route identifiers', () => {
+    const res = mockRes();
+    validatePositiveIntParam()({ params: { id: 'student-7' } }, res, () => assert.fail('next should not run'));
+    assert.equal(res.statusCode, 400);
+  });
