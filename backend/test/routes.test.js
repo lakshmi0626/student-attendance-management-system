@@ -160,6 +160,16 @@ describe('API routes', () => {
   });
 
 
+  it('GET /api/admin/reports rejects a start date after the end date', async () => {
+    const token = jwt.sign({ id: 1, role: 'ADMIN' }, process.env.JWT_SECRET);
+    let queried = false;
+    mockQueryHandler = async () => { queried = true; return [[]]; };
+    const res = await invokeApp(app, { url: '/api/admin/reports?from=2026-12-20&to=2026-12-01', headers: { authorization: `Bearer ${token}` } });
+    assert.equal(res.status, 400);
+    assert.equal(queried, false);
+  });
+=======
+
   it('POST /api/admin/classes rejects an out-of-range year level', async () => {
     const adminToken = jwt.sign({ id: 1, role: 'ADMIN' }, process.env.JWT_SECRET);
     const res = await invokeApp(app, {
