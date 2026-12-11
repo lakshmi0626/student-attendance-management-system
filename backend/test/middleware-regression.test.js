@@ -95,3 +95,8 @@ describe('middleware regression coverage', () => {
     allow('ADMIN')({ user: { role: 'ADMIN' } }, mockRes(), () => { nextCalled = true; });
     assert.equal(nextCalled, true);
   });
+  it('supports multiple allowed roles', () => {
+    let nextCalled = false;
+    allow('ADMIN', 'FACULTY')({ user: { role: 'FACULTY' } }, mockRes(), () => { nextCalled = true; });
+    assert.equal(nextCalled, true);
+  });
