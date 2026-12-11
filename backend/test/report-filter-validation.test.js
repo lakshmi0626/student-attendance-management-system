@@ -13,7 +13,8 @@ function request(url) {
   const app = express(); app.use('/api', routes);
   const token = jwt.sign({ id: 1, role: 'ADMIN' }, process.env.JWT_SECRET);
   return new Promise((resolve, reject) => {
-    const req = new EventEmitter(); Object.assign(req, { method: 'GET', url, originalUrl: url, headers: { authorization: `Bearer ${token}` } });
+    const requestPath = `/api${url}`;
+    const req = new EventEmitter(); Object.assign(req, { method: 'GET', url: requestPath, originalUrl: requestPath, headers: { authorization: `Bearer ${token}` } });
     const chunks = []; const res = new EventEmitter(); res.statusCode = 200; res.locals = {};
     res.setHeader = () => {}; res.getHeader = () => undefined; res.removeHeader = () => {};
     res.status = n => (res.statusCode = n, res);
