@@ -43,3 +43,9 @@ describe('middleware regression coverage', () => {
     auth({ headers: { authorization: `Bearer ${token}` } }, res, () => assert.fail('next should not run'));
     assert.equal(res.statusCode, 401);
   });
+  it('rejects a JWT signed with a different secret', () => {
+    const token = jwt.sign({ id: 9, role: 'STUDENT' }, 'a-different-secret-that-is-long-enough');
+    const res = mockRes();
+    auth({ headers: { authorization: `Bearer ${token}` } }, res, () => assert.fail('next should not run'));
+    assert.equal(res.statusCode, 401);
+  });
