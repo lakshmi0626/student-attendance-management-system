@@ -27,3 +27,8 @@ describe('middleware regression coverage', () => {
     auth({ headers: { authorization: 'Bearer ' } }, res, () => assert.fail('next should not run'));
     assert.equal(res.statusCode, 401);
   });
+  it('rejects Basic authorization credentials', () => {
+    const res = mockRes();
+    auth({ headers: { authorization: 'Basic abc123' } }, res, () => assert.fail('next should not run'));
+    assert.equal(res.statusCode, 401);
+  });
