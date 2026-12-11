@@ -168,7 +168,6 @@ describe('API routes', () => {
     assert.equal(res.status, 400);
     assert.equal(queried, false);
   });
-=======
 
   it('GET /api/admin/reports rejects a start date after the end date', async () => {
     const token = jwt.sign({ id: 1, role: 'ADMIN' }, process.env.JWT_SECRET);
@@ -178,7 +177,6 @@ describe('API routes', () => {
     assert.equal(res.status, 400);
     assert.equal(queried, false);
   });
-=======
 
   it('POST /api/admin/classes rejects an out-of-range year level', async () => {
     const adminToken = jwt.sign({ id: 1, role: 'ADMIN' }, process.env.JWT_SECRET);
@@ -204,7 +202,8 @@ describe('API routes', () => {
     });
     assert.equal(res.status, 400);
     assert.equal(queried, false);
-=======
+  });
+
   it('POST /api/auth/login rejects inactive accounts even with a correct password', async () => {
     const hash = await bcrypt.hash('Secret@123', 4);
     mockQueryHandler = async () => [[{
