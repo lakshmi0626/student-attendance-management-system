@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: 20
       - run: npm install --no-audit --no-fund
-      - run: node --check src/server.js && node --check src/routes.js && node --check src/middleware.js && node --check src/db.js
+      - run: npm run check
       - run: npm test --if-present
 
   frontend:
