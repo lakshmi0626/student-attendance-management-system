@@ -32,3 +32,8 @@ describe('middleware regression coverage', () => {
     auth({ headers: { authorization: 'Basic abc123' } }, res, () => assert.fail('next should not run'));
     assert.equal(res.statusCode, 401);
   });
+  it('rejects a malformed JWT', () => {
+    const res = mockRes();
+    auth({ headers: { authorization: 'Bearer not.a.jwt' } }, res, () => assert.fail('next should not run'));
+    assert.equal(res.statusCode, 401);
+  });
