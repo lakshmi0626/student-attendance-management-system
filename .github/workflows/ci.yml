@@ -32,4 +32,4 @@ jobs:
         with:
           node-version: 20
       - run: npm install --no-audit --no-fund
-      - run: npx vite build
+      - run: npm run build
