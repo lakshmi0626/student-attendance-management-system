@@ -159,6 +159,32 @@ describe('API routes', () => {
     assert.deepEqual(res.body.map(x => x.warning), ['GREEN', 'ORANGE', 'RED']);
   });
 
+
+  it('POST /api/admin/classes rejects an out-of-range year level', async () => {
+    const adminToken = jwt.sign({ id: 1, role: 'ADMIN' }, process.env.JWT_SECRET);
+    const res = await invokeApp(app, {
+      method: 'POST',
+      url: '/api/admin/classes',
+      headers: { authorization: `Bearer ${adminToken}` },
+      body: { department_id: 1, year_level: 0, section: 'A', academic_year: '2026-27' }
+    });
+    assert.equal(res.status, 400);
+    assert.deepEqual(res.body, { message: 'Year level must be an integer between 1 and 6' });
+  });
+
+  it('POST /api/admin/classes rejects missing required fields before querying the database', async () => {
+    let queried = false;
+    mockQueryHandler = async () => { queried = true; return [[]]; };
+    const adminToken = jwt.sign({ id: 1, role: 'ADMIN' }, process.env.JWT_SECRET);
+    const res = await invokeApp(app, {
+      method: 'POST',
+      url: '/api/admin/classes',
+      headers: { authorization: `Bearer ${adminToken}` },
+      body: { department_id: 1, year_level: 2, section: 'A' }
+    });
+    assert.equal(res.status, 400);
+    assert.equal(queried, false);
+=======
   it('POST /api/auth/login rejects inactive accounts even with a correct password', async () => {
     const hash = await bcrypt.hash('Secret@123', 4);
     mockQueryHandler = async () => [[{
@@ -172,6 +198,7 @@ describe('API routes', () => {
     });
     assert.equal(res.status, 401);
     assert.deepEqual(res.body, { message: 'Invalid email or password' });
+
   });
 
 });
