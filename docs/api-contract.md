@@ -2,6 +2,10 @@
 
 All routes are mounted under `/api`. Protected routes require `Authorization: Bearer <token>`. JSON request bodies use `Content-Type: application/json`.
 
+## Health checks
+- `GET /health`: liveness check; returns HTTP 200 while the API process is serving requests.
+- `GET /health/ready`: readiness check; verifies the MySQL connection and returns HTTP 200 when ready or HTTP 503 when the database is unavailable. The response does not expose connection credentials or internal database errors.
+
 ## Authentication
 - `POST /auth/login`: accepts `email` and `password`; returns `token` and a minimal `user` object.
 - `GET /auth/me`: returns the active account associated with the token.
