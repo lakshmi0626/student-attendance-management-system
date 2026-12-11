@@ -1,0 +1,24 @@
+const { describe, it } = require('node:test');
+const assert = require('node:assert/strict');
+const jwt = require('jsonwebtoken');
+
+const SECRET = 'middleware-regression-test-secret-at-least-32-chars';
+process.env.JWT_SECRET = SECRET;
+
+const { auth, allow, validatePositiveIntParam } = require('../src/middleware');
+
+function mockRes() {
+  return {
+    statusCode: 200,
+    body: null,
+    status(code) { this.statusCode = code; return this; },
+    json(payload) { this.body = payload; return this; }
+  };
+}
+
+describe('middleware regression coverage', () => {
+  it('returns 401 when the authorization header is missing', () => {
+    const res = mockRes();
+    auth({ headers: {} }, res, () => assert.fail('next should not run'));
+    assert.equal(res.statusCode, 401);
+  });
