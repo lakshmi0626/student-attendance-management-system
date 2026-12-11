@@ -37,3 +37,9 @@ describe('middleware regression coverage', () => {
     auth({ headers: { authorization: 'Bearer not.a.jwt' } }, res, () => assert.fail('next should not run'));
     assert.equal(res.statusCode, 401);
   });
+  it('rejects an expired JWT', () => {
+    const token = jwt.sign({ id: 9, role: 'STUDENT' }, SECRET, { expiresIn: -1 });
+    const res = mockRes();
+    auth({ headers: { authorization: `Bearer ${token}` } }, res, () => assert.fail('next should not run'));
+    assert.equal(res.statusCode, 401);
+  });
