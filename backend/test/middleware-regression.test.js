@@ -49,3 +49,15 @@ describe('middleware regression coverage', () => {
     auth({ headers: { authorization: `Bearer ${token}` } }, res, () => assert.fail('next should not run'));
     assert.equal(res.statusCode, 401);
   });
+  it('returns a server configuration error when JWT_SECRET is absent', () => {
+    const token = jwt.sign({ id: 9, role: 'STUDENT' }, SECRET);
+    const previous = process.env.JWT_SECRET;
+    delete process.env.JWT_SECRET;
+    const res = mockRes();
+    try {
+      auth({ headers: { authorization: `Bearer ${token}` } }, res, () => assert.fail('next should not run'));
+      assert.equal(res.statusCode, 500);
+    } finally {
+      process.env.JWT_SECRET = previous;
+    }
+  });
