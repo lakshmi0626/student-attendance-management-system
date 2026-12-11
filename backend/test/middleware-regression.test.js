@@ -90,3 +90,8 @@ describe('middleware regression coverage', () => {
     allow('ADMIN', 'FACULTY')({ user: { role: 'STUDENT' } }, res, () => assert.fail('next should not run'));
     assert.equal(res.statusCode, 403);
   });
+  it('allows a user whose role exactly matches the allowed role', () => {
+    let nextCalled = false;
+    allow('ADMIN')({ user: { role: 'ADMIN' } }, mockRes(), () => { nextCalled = true; });
+    assert.equal(nextCalled, true);
+  });
