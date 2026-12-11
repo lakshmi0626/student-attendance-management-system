@@ -132,3 +132,11 @@ describe('middleware regression coverage', () => {
     assert.equal(nextCalled, true);
     assert.equal(req.params.id, '42');
   });
+  it('validates a custom route parameter name', () => {
+    const req = { params: { studentId: '73' } };
+    let nextCalled = false;
+    validatePositiveIntParam('studentId')(req, mockRes(), () => { nextCalled = true; });
+    assert.equal(nextCalled, true);
+    assert.equal(req.params.studentId, '73');
+  });
+});
