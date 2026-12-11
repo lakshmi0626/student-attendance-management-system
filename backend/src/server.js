@@ -33,5 +33,22 @@ app.use((err, req, res, next) => {
   res.status(err.status || 500).json({ message: err.message || 'Internal server error' });
 });
 const port = Number(process.env.PORT || 5000);
-seedAdmin().then(() => app.listen(port, () => console.log(`API running at http://localhost:${port}`)))
+const server = seedAdmin().then(() => app.listen(port, () => console.log(`API running at http://localhost:${port}`)))
   .catch(err => { console.error('Startup failed:', err); process.exit(1); });
+
+async function shutdown(signal) {
+  console.log(`${signal} received; shutting down gracefully.`);
+  const httpServer = await server;
+  httpServer.close(async () => {
+    try {
+      await db.end();
+      process.exit(0);
+    } catch (err) {
+      console.error('Database pool shutdown failed:', err);
+      process.exit(1);
+    }
+  });
+}
+
+process.once('SIGINT', () => shutdown('SIGINT'));
+process.once('SIGTERM', () => shutdown('SIGTERM'));
