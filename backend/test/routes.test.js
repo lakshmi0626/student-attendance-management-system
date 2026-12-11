@@ -158,4 +158,20 @@ describe('API routes', () => {
     assert.equal(res.status, 200);
     assert.deepEqual(res.body.map(x => x.warning), ['GREEN', 'ORANGE', 'RED']);
   });
+
+  it('POST /api/auth/login rejects inactive accounts even with a correct password', async () => {
+    const hash = await bcrypt.hash('Secret@123', 4);
+    mockQueryHandler = async () => [[{
+      id: 9, name: 'Inactive Student', email: 'inactive@college.edu',
+      password_hash: hash, role: 'STUDENT', active: 0
+    }]];
+    const res = await invokeApp(app, {
+      method: 'POST',
+      url: '/api/auth/login',
+      body: { email: 'inactive@college.edu', password: 'Secret@123' }
+    });
+    assert.equal(res.status, 401);
+    assert.deepEqual(res.body, { message: 'Invalid email or password' });
+  });
+
 });
