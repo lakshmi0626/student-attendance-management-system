@@ -15,6 +15,15 @@ app.use(cors({ origin: allowedOrigins.length === 1 ? allowedOrigins[0] : allowed
 app.use(express.json({ limit: '1mb' }));
 app.use('/api/auth/login', rateLimit({ windowMs: 15 * 60 * 1000, limit: 30 }));
 app.get('/api/health', (req, res) => res.json({ status: 'ok', service: 'attendance-api' }));
+app.get('/api/health/ready', async (req, res) => {
+  try {
+    await db.checkConnection();
+    res.json({ status: 'ready', service: 'attendance-api', database: 'ok' });
+  } catch (err) {
+    console.error('Readiness check failed:', err.message);
+    res.status(503).json({ status: 'not_ready', service: 'attendance-api', database: 'unavailable' });
+  }
+});
 
 async function seedAdmin() {
   const [rows] = await db.query('SELECT id FROM users WHERE email=?', [process.env.ADMIN_EMAIL || 'admin@college.edu']);
