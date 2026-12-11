@@ -80,3 +80,8 @@ describe('middleware regression coverage', () => {
     assert.equal(nextCalled, true);
     assert.equal(req.user.id, 21);
   });
+  it('denies a request when req.user is missing', () => {
+    const res = mockRes();
+    allow('ADMIN')({}, res, () => assert.fail('next should not run'));
+    assert.equal(res.statusCode, 403);
+  });
