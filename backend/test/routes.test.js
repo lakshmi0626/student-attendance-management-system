@@ -160,6 +160,16 @@ describe('API routes', () => {
   });
 
 
+  it('GET /api/faculty/students requires classId', async () => {
+    const token = jwt.sign({ id: 8, role: 'FACULTY' }, process.env.JWT_SECRET);
+    let queried = false;
+    mockQueryHandler = async () => { queried = true; return [[]]; };
+    const res = await invokeApp(app, { url: '/api/faculty/students', headers: { authorization: `Bearer ${token}` } });
+    assert.equal(res.status, 400);
+    assert.equal(queried, false);
+  });
+=======
+
   it('POST /api/faculty/attendance rejects impossible calendar dates', async () => {
     const token = jwt.sign({ id: 8, role: 'FACULTY' }, process.env.JWT_SECRET);
     let queried = false;
