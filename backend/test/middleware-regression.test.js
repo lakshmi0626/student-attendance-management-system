@@ -105,3 +105,8 @@ describe('middleware regression coverage', () => {
     validatePositiveIntParam()({ params: {} }, res, () => assert.fail('next should not run'));
     assert.equal(res.statusCode, 400);
   });
+  it('rejects zero as a route identifier', () => {
+    const res = mockRes();
+    validatePositiveIntParam()({ params: { id: '0' } }, res, () => assert.fail('next should not run'));
+    assert.equal(res.statusCode, 400);
+  });
