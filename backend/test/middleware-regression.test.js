@@ -85,3 +85,8 @@ describe('middleware regression coverage', () => {
     allow('ADMIN')({}, res, () => assert.fail('next should not run'));
     assert.equal(res.statusCode, 403);
   });
+  it('denies a role that is not in the allow-list', () => {
+    const res = mockRes();
+    allow('ADMIN', 'FACULTY')({ user: { role: 'STUDENT' } }, res, () => assert.fail('next should not run'));
+    assert.equal(res.statusCode, 403);
+  });
