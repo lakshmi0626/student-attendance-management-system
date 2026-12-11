@@ -160,6 +160,16 @@ describe('API routes', () => {
   });
 
 
+  it('GET /api/student/attendance rejects unsupported status filters', async () => {
+    const token = jwt.sign({ id: 5, role: 'STUDENT' }, process.env.JWT_SECRET);
+    let queried = false;
+    mockQueryHandler = async () => { queried = true; return [[]]; };
+    const res = await invokeApp(app, { url: '/api/student/attendance?status=EXCUSED', headers: { authorization: `Bearer ${token}` } });
+    assert.equal(res.status, 400);
+    assert.equal(queried, false);
+  });
+=======
+
   it('GET /api/student/attendance rejects malformed month filters', async () => {
     const token = jwt.sign({ id: 5, role: 'STUDENT' }, process.env.JWT_SECRET);
     let queried = false;
@@ -220,5 +230,6 @@ describe('API routes', () => {
     assert.deepEqual(res.body, { message: 'Invalid email or password' });
 
   });
+
 
 });
