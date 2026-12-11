@@ -71,3 +71,12 @@ describe('middleware regression coverage', () => {
     assert.equal(req.user.id, 17);
     assert.equal(req.user.role, 'FACULTY');
   });
+  it('trims whitespace after the Bearer prefix before verification', () => {
+    const token = jwt.sign({ id: 21, role: 'ADMIN' }, SECRET);
+    const req = { headers: { authorization: `Bearer   ${token}  ` } };
+    const res = mockRes();
+    let nextCalled = false;
+    auth(req, res, () => { nextCalled = true; });
+    assert.equal(nextCalled, true);
+    assert.equal(req.user.id, 21);
+  });
