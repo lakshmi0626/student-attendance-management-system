@@ -61,3 +61,13 @@ describe('middleware regression coverage', () => {
       process.env.JWT_SECRET = previous;
     }
   });
+  it('attaches the verified JWT payload to the request', () => {
+    const token = jwt.sign({ id: 17, role: 'FACULTY', email: 'faculty@college.edu' }, SECRET);
+    const req = { headers: { authorization: `Bearer ${token}` } };
+    const res = mockRes();
+    let nextCalled = false;
+    auth(req, res, () => { nextCalled = true; });
+    assert.equal(nextCalled, true);
+    assert.equal(req.user.id, 17);
+    assert.equal(req.user.role, 'FACULTY');
+  });
