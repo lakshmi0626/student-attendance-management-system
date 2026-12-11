@@ -1,0 +1,3 @@
+const {describe,it}=require('node:test');const assert=require('node:assert/strict');const fs=require('node:fs');const path=require('node:path');
+const source=fs.readFileSync(path.join(__dirname,'../src/server.js'),'utf8');
+describe('HTTP server security configuration',()=>{it('registers Helmet before application routes',()=>{assert.match(source,/app\.use\(helmet\(\)\)/);assert.ok(source.indexOf('app.use(helmet())')<source.indexOf("app.use('/api', require('./routes'))"));});it('limits JSON request bodies',()=>{assert.match(source,/express\.json\(\{\s*limit:\s*'1mb'\s*\}\)/);});it('applies a login rate limiter',()=>{assert.match(source,/app\.use\('\/api\/auth\/login',\s*rateLimit\(/);});});
