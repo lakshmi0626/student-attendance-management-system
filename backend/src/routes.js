@@ -271,6 +271,55 @@ router.get('/faculty/attendance/:sessionId',auth,allow('FACULTY'),asyncHandler(a
  res.json(r);
 }));
 
+
+const { buildFacultyAnalytics } = require('./faculty-analytics');
+
+// Faculty analytics are always scoped to the authenticated faculty account.
+router.get('/faculty/analytics', auth, allow('FACULTY'), asyncHandler(async (req, res) => {
+  const [subjects] = await db.query(
+    `SELECT a.id assignment_id, sub.id subject_id, sub.name subject_name,
+            c.year_level, c.section,
+            COUNT(DISTINCT x.id) sessions_conducted,
+            COUNT(att.id) total_records,
+            SUM(att.status='PRESENT') present,
+            SUM(att.status='ABSENT') absent,
+            SUM(att.status='LATE') late,
+            MAX(x.session_date) latest_session_date
+     FROM faculty f
+     JOIN faculty_assignments a ON a.faculty_id=f.id
+     JOIN classes c ON c.id=a.class_id
+     JOIN subjects sub ON sub.id=a.subject_id
+     LEFT JOIN attendance_sessions x
+       ON x.faculty_id=f.id AND x.class_id=a.class_id AND x.subject_id=a.subject_id
+     LEFT JOIN attendance att ON att.session_id=x.id
+     WHERE f.user_id=?
+     GROUP BY a.id, sub.id, sub.name, c.year_level, c.section
+     ORDER BY sub.name, c.year_level, c.section`,
+    [req.user.id]
+  );
+
+  const [sessions] = await db.query(
+    `SELECT x.id session_id, sub.name subject_name, c.year_level, c.section,
+            x.session_date, x.period_label,
+            COUNT(att.id) total_students,
+            SUM(att.status='PRESENT') present_count,
+            SUM(att.status='ABSENT') absent_count,
+            SUM(att.status='LATE') late_count
+     FROM attendance_sessions x
+     JOIN faculty f ON f.id=x.faculty_id
+     JOIN classes c ON c.id=x.class_id
+     JOIN subjects sub ON sub.id=x.subject_id
+     LEFT JOIN attendance att ON att.session_id=x.id
+     WHERE f.user_id=?
+     GROUP BY x.id, sub.name, c.year_level, c.section, x.session_date, x.period_label
+     ORDER BY x.session_date DESC, x.id DESC
+     LIMIT 20`,
+    [req.user.id]
+  );
+
+  res.json(buildFacultyAnalytics(subjects, sessions));
+}));
+
 // Student self-service
 router.get('/student/profile',auth,allow('STUDENT'),asyncHandler(async(req,res)=>{
  const [r]=await db.query(`SELECT u.name,u.email,s.roll_number,s.phone,d.name department_name,c.year_level,c.section,c.academic_year
