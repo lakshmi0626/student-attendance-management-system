@@ -826,4 +826,234 @@ router.get('/staff/leave-calendar', auth, allow('FACULTY','ADMIN'), asyncHandler
   res.json({ month, entries: buildMonthlyLeaveCalendar(rows, month) });
 }));
 
+
+const {
+  normalizeInterventionPlan,
+  normalizeProgressUpdate,
+  normalizeInterventionStatus,
+  normalizeInterventionFilters,
+  classifyRisk,
+  buildInterventionSummary,
+  summarizeInterventions
+} = require('./attendance-interventions');
+
+const interventionSelect = `
+ SELECT ip.id,ip.student_id,student_user.name student_name,st.roll_number,
+        c.year_level,c.section,ip.created_by,creator.name created_by_name,
+        ip.title,ip.description,ip.target_percentage,ip.baseline_percentage,
+        ip.due_date,ip.status,ip.action_steps,ip.progress_note,
+        ip.progress_percentage,ip.last_progress_at,ip.completed_at,
+        ip.created_at,ip.updated_at
+ FROM attendance_intervention_plans ip
+ JOIN students st ON st.id=ip.student_id
+ JOIN users student_user ON student_user.id=st.user_id
+ JOIN classes c ON c.id=st.class_id
+ JOIN users creator ON creator.id=ip.created_by
+`;
+
+function interventionScope(user, params) {
+ if (user.role === 'STUDENT') return {
+   sql: ' AND st.user_id=?',
+   params: [...params, user.id]
+ };
+ if (user.role === 'FACULTY') return {
+   sql: ` AND EXISTS (
+     SELECT 1 FROM faculty f
+     JOIN faculty_assignments fa ON fa.faculty_id=f.id
+     WHERE f.user_id=? AND fa.class_id=st.class_id
+   )`,
+   params: [...params, user.id]
+ };
+ return { sql: '', params };
+}
+
+router.get('/interventions/at-risk', auth, allow('FACULTY','ADMIN'), asyncHandler(async (req,res) => {
+ const threshold = req.query.threshold === undefined ? 75 : Number(req.query.threshold);
+ if (!Number.isFinite(threshold) || threshold < 1 || threshold > 100) {
+   return res.status(400).json({ message: 'Threshold must be between 1 and 100.' });
+ }
+ const params = [threshold];
+ let scope = '';
+ if (req.user.role === 'FACULTY') {
+   scope = ` AND EXISTS (
+     SELECT 1 FROM faculty f
+     JOIN faculty_assignments fa ON fa.faculty_id=f.id
+     WHERE f.user_id=? AND fa.class_id=st.class_id
+   )`;
+   params.push(req.user.id);
+ }
+ const [rows] = await db.query(`
+   SELECT st.id student_id,u.name student_name,st.roll_number,
+          c.year_level,c.section,sub.id subject_id,sub.name subject_name,
+          COUNT(a.id) conducted,
+          SUM(a.status='PRESENT') present,
+          SUM(a.status='ABSENT') absent,
+          SUM(a.status='LATE') late,
+          ROUND(100*SUM(a.status='PRESENT')/NULLIF(COUNT(a.id),0),1) attendance_percentage
+   FROM students st
+   JOIN users u ON u.id=st.user_id
+   JOIN classes c ON c.id=st.class_id
+   JOIN attendance a ON a.student_id=st.id
+   JOIN attendance_sessions x ON x.id=a.session_id
+   JOIN subjects sub ON sub.id=x.subject_id
+   WHERE x.session_date<=CURDATE()${scope}
+   GROUP BY st.id,u.name,st.roll_number,c.year_level,c.section,sub.id,sub.name
+   HAVING attendance_percentage < ?
+   ORDER BY attendance_percentage ASC,student_name,subject_name
+   LIMIT 500
+ `, req.user.role === 'FACULTY' ? [req.user.id, threshold] : [threshold]);
+ res.json({
+   threshold,
+   total: rows.length,
+   students: rows.map(row => ({
+     studentId:Number(row.student_id),
+     studentName:row.student_name,
+     rollNumber:row.roll_number,
+     className:`Year ${row.year_level} · ${row.section}`,
+     subjectId:Number(row.subject_id),
+     subjectName:row.subject_name,
+     conducted:Number(row.conducted),
+     present:Number(row.present || 0),
+     absent:Number(row.absent || 0),
+     late:Number(row.late || 0),
+     attendancePercentage:Number(row.attendance_percentage || 0),
+     riskLevel:classifyRisk(Number(row.attendance_percentage || 0))
+   }))
+ });
+}));
+
+router.get('/interventions', auth, allow('STUDENT','FACULTY','ADMIN'), asyncHandler(async (req,res) => {
+ const status = normalizeInterventionStatus(req.query.status);
+ if (status.error) return res.status(400).json({message:status.error});
+ const params = [];
+ let conditions = ' WHERE 1=1';
+ if (status.value) {
+   conditions += ' AND ip.status=?';
+   params.push(status.value);
+ }
+ const scoped = interventionScope(req.user, params);
+ const [rows] = await db.query(
+   interventionSelect + conditions + scoped.sql +
+   ' ORDER BY CASE ip.status WHEN "ACTIVE" THEN 0 WHEN "PAUSED" THEN 1 ELSE 2 END,ip.due_date ASC,ip.created_at DESC LIMIT 300',
+   scoped.params
+ );
+ res.json({summary:summarizeInterventions(rows),plans:rows.map(buildInterventionSummary)});
+}));
+
+router.post('/interventions', auth, allow('FACULTY','ADMIN'), asyncHandler(async (req,res) => {
+ const parsed = normalizeInterventionPlan(req.body);
+ if (parsed.error) return res.status(400).json({message:parsed.error});
+ const plan = parsed.value;
+ const conn = await db.getConnection();
+ try {
+   await conn.beginTransaction();
+   const [students] = await conn.query(
+     'SELECT id,class_id FROM students WHERE id=? FOR UPDATE',
+     [plan.studentId]
+   );
+   if (!students[0]) {
+     await conn.rollback();
+     return res.status(404).json({message:'Student not found.'});
+   }
+   if (req.user.role === 'FACULTY') {
+     const [assignments] = await conn.query(
+       `SELECT fa.id FROM faculty f
+        JOIN faculty_assignments fa ON fa.faculty_id=f.id
+        WHERE f.user_id=? AND fa.class_id=? LIMIT 1`,
+       [req.user.id,students[0].class_id]
+     );
+     if (!assignments[0]) {
+       await conn.rollback();
+       return res.status(403).json({message:'You can only create plans for students in your assigned classes.'});
+     }
+   }
+   const [existing] = await conn.query(
+     `SELECT id FROM attendance_intervention_plans
+      WHERE student_id=? AND status='ACTIVE'
+        AND title=? AND due_date>=CURDATE()
+      FOR UPDATE`,
+     [plan.studentId,plan.title]
+   );
+   if (existing[0]) {
+     await conn.rollback();
+     return res.status(409).json({message:'An active plan with this title already exists for the student.'});
+   }
+   const [created] = await conn.query(
+     `INSERT INTO attendance_intervention_plans
+      (student_id,created_by,title,description,target_percentage,baseline_percentage,due_date,action_steps)
+      VALUES (?,?,?,?,?,?,?,?)`,
+     [plan.studentId,req.user.id,plan.title,plan.description,plan.targetPercentage,
+      plan.baselinePercentage,plan.dueDate,JSON.stringify(plan.actionSteps)]
+   );
+   await conn.commit();
+   res.status(201).json({id:created.insertId,status:'ACTIVE',message:'Attendance recovery plan created.'});
+ } catch(error) {
+   await conn.rollback();
+   throw error;
+ } finally {
+   conn.release();
+ }
+}));
+
+router.patch('/interventions/:id/progress', auth, allow('STUDENT','FACULTY','ADMIN'), asyncHandler(async (req,res) => {
+ const id = Number(req.params.id);
+ if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({message:'Choose a valid plan.'});
+ const parsed = normalizeProgressUpdate(req.body);
+ if (parsed.error) return res.status(400).json({message:parsed.error});
+ const conn = await db.getConnection();
+ try {
+   await conn.beginTransaction();
+   const scoped = interventionScope(req.user,[id]);
+   const [rows] = await conn.query(
+     interventionSelect + ' WHERE ip.id=?' + scoped.sql + ' FOR UPDATE',
+     scoped.params
+   );
+   if (!rows[0]) {
+     await conn.rollback();
+     return res.status(404).json({message:'Intervention plan not found in your access scope.'});
+   }
+   const current = rows[0];
+   if (current.status !== 'ACTIVE') {
+     await conn.rollback();
+     return res.status(409).json({message:'Only active plans can receive progress updates.'});
+   }
+   const {progressPercentage,progressNote} = parsed.value;
+   const nextStatus = progressPercentage === 100 ? 'COMPLETED' : 'ACTIVE';
+   await conn.query(
+     `UPDATE attendance_intervention_plans
+      SET progress_percentage=?,progress_note=?,last_progress_at=CURRENT_TIMESTAMP,
+          status=?,completed_at=IF(?='COMPLETED',CURRENT_TIMESTAMP,NULL)
+      WHERE id=? AND status='ACTIVE'`,
+     [progressPercentage,progressNote,nextStatus,nextStatus,id]
+   );
+   await conn.commit();
+   res.json({id,status:nextStatus,progressPercentage,message:'Progress updated.'});
+ } catch(error) {
+   await conn.rollback();
+   throw error;
+ } finally {
+   conn.release();
+ }
+}));
+
+router.patch('/interventions/:id/status', auth, allow('FACULTY','ADMIN'), asyncHandler(async (req,res) => {
+ const id = Number(req.params.id);
+ if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({message:'Choose a valid plan.'});
+ const parsed = normalizeInterventionFilters({status:req.body.status});
+ if (parsed.error) return res.status(400).json({message:parsed.error});
+ if (!['ACTIVE','PAUSED','CANCELLED'].includes(parsed.value)) {
+   return res.status(400).json({message:'Staff can set a plan to ACTIVE, PAUSED or CANCELLED.'});
+ }
+ const scoped = interventionScope(req.user,[id]);
+ const [result] = await db.query(
+   `UPDATE attendance_intervention_plans ip
+    JOIN students st ON st.id=ip.student_id
+    SET ip.status=?,ip.updated_at=CURRENT_TIMESTAMP
+    WHERE ip.id=? AND ip.status IN ('ACTIVE','PAUSED')${scoped.sql}`,
+   [parsed.value,...scoped.params.slice(1)]
+ );
+ if (!result.affectedRows) return res.status(404).json({message:'Editable plan not found in your access scope.'});
+ res.json({id,status:parsed.value,message:'Plan status updated.'});
+}));
+
 module.exports = router;
