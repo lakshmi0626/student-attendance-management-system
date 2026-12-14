@@ -342,7 +342,7 @@ router.get('/student/insights', auth, allow('STUDENT'), asyncHandler(async (req,
             SUM(a.status='ABSENT') absent, SUM(a.status='LATE') late
      FROM attendance a
      JOIN students s ON s.id=a.student_id
-     JOIN attendance_sessions x ON x.id=x.id
+     JOIN attendance_sessions x ON x.id=a.session_id
      WHERE s.user_id=?
        AND x.session_date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 5 MONTH), '%Y-%m-01')
      GROUP BY DATE_FORMAT(x.session_date, '%Y-%m')
