@@ -330,7 +330,7 @@ router.get('/student/attendance',auth,allow('STUDENT'),asyncHandler(async(req,re
  const {month,subjectId,status}=req.query;
  if(month && !/^\d{4}-\d{2}$/.test(month)) return res.status(400).json({message:'Month must use YYYY-MM format'});
  if(status && !['PRESENT','ABSENT','LATE'].includes(status)) return res.status(400).json({message:'Invalid attendance status filter'});
- let sql=`SELECT x.session_date,sub.id subject_id,sub.name subject_name,a.status,x.period_label FROM attendance a
+ let sql=`SELECT a.id attendance_id,x.session_date,sub.id subject_id,sub.name subject_name,a.status,x.period_label FROM attendance a
  JOIN students s ON s.id=a.student_id JOIN attendance_sessions x ON x.id=a.session_id JOIN subjects sub ON sub.id=x.subject_id
  WHERE s.user_id=?`;const p=[req.user.id];
  if(month){sql+=' AND DATE_FORMAT(x.session_date,"%Y-%m")=?';p.push(month);}
@@ -413,12 +413,13 @@ const correctionSelect = `
   SELECT cr.id, cr.attendance_id, cr.student_id, u.name student_name,
          st.roll_number, sub.name subject_name, x.session_date, x.period_label,
          a.status current_status, cr.requested_status, cr.reason, cr.status,
-         cr.reviewer_note, cr.reviewed_at, cr.created_at
+         c.year_level, c.section, cr.reviewer_note, cr.reviewed_at, cr.created_at
   FROM attendance_correction_requests cr
   JOIN attendance a ON a.id=cr.attendance_id
   JOIN students st ON st.id=cr.student_id
   JOIN users u ON u.id=st.user_id
   JOIN attendance_sessions x ON x.id=a.session_id
+  JOIN classes c ON c.id=x.class_id
   JOIN subjects sub ON sub.id=x.subject_id
 `;
 
