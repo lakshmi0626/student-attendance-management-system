@@ -66,7 +66,7 @@ npm run build
 3. Create user accounts for faculty and students from their respective management forms.
 4. Assign faculty to a class and subject.
 5. Faculty signs in, selects the assigned class/subject/date, and marks attendance.
-6. Students sign in to view their own attendance and subject-wise percentages.
+6. Students sign in to view their own attendance and subject-wise percentages.\n7. Students can use Attendance insights and Attendance forecast to review trends and model hypothetical future attendance without changing official records.
 
 ## Important implementation notes
 - Passwords are hashed with bcrypt.
@@ -83,7 +83,7 @@ npm run build
 - Health: `GET /api/health`
 - Admin: `/api/admin/dashboard`, `/api/admin/departments`, `/api/admin/classes`, `/api/admin/subjects`, `/api/admin/faculty`, `/api/admin/students`, `/api/admin/assignments`, `/api/admin/reports`, `/api/admin/reports/summary`
 - Faculty: `/api/faculty/assignments`, `/api/faculty/students`, `/api/faculty/attendance`, `/api/faculty/attendance/:sessionId`, `/api/faculty/sessions`
-- Student: `/api/student/profile`, `/api/student/attendance`, `/api/student/summary`
+- Student: `/api/student/profile`, `/api/student/attendance`, `/api/student/summary`, `/api/student/insights`, `/api/student/forecast`
 
 ## Security and deployment
 Use HTTPS in production, set a unique high-entropy `JWT_SECRET`, restrict `CORS_ORIGIN`, use a least-privilege MySQL account, and never commit `.env`. This starter is suitable for local development and further institution-specific hardening; review privacy, retention, backups, and audit requirements before production deployment.
