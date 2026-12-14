@@ -401,4 +401,181 @@ router.get('/student/insights', auth, allow('STUDENT'), asyncHandler(async (req,
   res.json(buildAttendanceInsights(subjects, recent, trend));
 }));
 
+
+const {
+  normalizeCorrectionInput,
+  normalizeReviewInput,
+  normalizeRequestFilter,
+  buildCorrectionRequestSummary
+} = require('./attendance-corrections');
+
+const correctionSelect = `
+  SELECT cr.id, cr.attendance_id, cr.student_id, u.name student_name,
+         st.roll_number, sub.name subject_name, x.session_date, x.period_label,
+         a.status current_status, cr.requested_status, cr.reason, cr.status,
+         cr.reviewer_note, cr.reviewed_at, cr.created_at
+  FROM attendance_correction_requests cr
+  JOIN attendance a ON a.id=cr.attendance_id
+  JOIN students st ON st.id=cr.student_id
+  JOIN users u ON u.id=st.user_id
+  JOIN attendance_sessions x ON x.id=a.session_id
+  JOIN subjects sub ON sub.id=x.subject_id
+`;
+
+router.get('/student/correction-requests', auth, allow('STUDENT'), asyncHandler(async (req, res) => {
+  const filter = normalizeRequestFilter(req.query.status);
+  if (filter.error) return res.status(400).json({ message: filter.error });
+  const params = [req.user.id];
+  let statusClause = '';
+  if (filter.value) {
+    statusClause = ' AND cr.status=?';
+    params.push(filter.value);
+  }
+  const [rows] = await db.query(
+    correctionSelect + `
+      WHERE st.user_id=?${statusClause}
+      ORDER BY cr.created_at DESC, cr.id DESC
+      LIMIT 100
+    `,
+    params
+  );
+  res.json(rows.map(buildCorrectionRequestSummary));
+}));
+
+router.post('/student/correction-requests', auth, allow('STUDENT'), asyncHandler(async (req, res) => {
+  const parsed = normalizeCorrectionInput(req.body);
+  if (parsed.error) return res.status(400).json({ message: parsed.error });
+  const { attendanceId, requestedStatus, reason } = parsed.value;
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [records] = await conn.query(
+      `SELECT a.id, a.status
+       FROM attendance a
+       JOIN students st ON st.id=a.student_id
+       WHERE a.id=? AND st.user_id=?
+       FOR UPDATE`,
+      [attendanceId, req.user.id]
+    );
+    if (!records[0]) {
+      await conn.rollback();
+      return res.status(404).json({ message: 'Attendance record not found.' });
+    }
+    if (records[0].status !== 'ABSENT') {
+      await conn.rollback();
+      return res.status(409).json({ message: 'Only an absent record can be submitted for correction.' });
+    }
+    const [pending] = await conn.query(
+      "SELECT id FROM attendance_correction_requests WHERE attendance_id=? AND status='PENDING' LIMIT 1",
+      [attendanceId]
+    );
+    if (pending.length) {
+      await conn.rollback();
+      return res.status(409).json({ message: 'A correction request is already pending for this record.' });
+    }
+    const [inserted] = await conn.query(
+      `INSERT INTO attendance_correction_requests
+       (attendance_id, student_id, requested_status, reason)
+       SELECT a.id, a.student_id, ?, ?
+       FROM attendance a
+       JOIN students st ON st.id=a.student_id
+       WHERE a.id=? AND st.user_id=?`,
+      [requestedStatus, reason, attendanceId, req.user.id]
+    );
+    await conn.commit();
+    res.status(201).json({
+      id: inserted.insertId,
+      attendanceId,
+      requestedStatus,
+      status: 'PENDING',
+      message: 'Correction request submitted for faculty review.'
+    });
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+}));
+
+router.get('/faculty/correction-requests', auth, allow('FACULTY'), asyncHandler(async (req, res) => {
+  const filter = normalizeRequestFilter(req.query.status);
+  if (filter.error) return res.status(400).json({ message: filter.error });
+  const params = [req.user.id];
+  let statusClause = '';
+  if (filter.value) {
+    statusClause = ' AND cr.status=?';
+    params.push(filter.value);
+  }
+  const [rows] = await db.query(
+    correctionSelect + `
+      JOIN attendance_sessions owned ON owned.id=a.session_id
+      JOIN faculty f ON f.id=owned.faculty_id
+      WHERE f.user_id=?${statusClause}
+      ORDER BY CASE cr.status WHEN 'PENDING' THEN 0 ELSE 1 END,
+               cr.created_at DESC, cr.id DESC
+      LIMIT 200
+    `,
+    params
+  );
+  res.json(rows.map(buildCorrectionRequestSummary));
+}));
+
+router.patch('/faculty/correction-requests/:id', auth, allow('FACULTY'), asyncHandler(async (req, res) => {
+  const requestId = Number(req.params.id);
+  if (!Number.isSafeInteger(requestId) || requestId <= 0) {
+    return res.status(400).json({ message: 'Choose a valid correction request.' });
+  }
+  const parsed = normalizeReviewInput(req.body);
+  if (parsed.error) return res.status(400).json({ message: parsed.error });
+  const { decision, reviewerNote } = parsed.value;
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [requests] = await conn.query(
+      `SELECT cr.id, cr.attendance_id, cr.requested_status, cr.status,
+              a.status current_status, f.id faculty_id
+       FROM attendance_correction_requests cr
+       JOIN attendance a ON a.id=cr.attendance_id
+       JOIN attendance_sessions x ON x.id=a.session_id
+       JOIN faculty f ON f.id=x.faculty_id
+       WHERE cr.id=? AND f.user_id=?
+       FOR UPDATE`,
+      [requestId, req.user.id]
+    );
+    const request = requests[0];
+    if (!request) {
+      await conn.rollback();
+      return res.status(404).json({ message: 'Correction request not found for your sessions.' });
+    }
+    if (request.status !== 'PENDING') {
+      await conn.rollback();
+      return res.status(409).json({ message: 'This correction request has already been reviewed.' });
+    }
+    if (decision === 'APPROVED') {
+      if (request.current_status !== 'ABSENT') {
+        await conn.rollback();
+        return res.status(409).json({ message: 'The original attendance record is no longer absent.' });
+      }
+      await conn.query(
+        'UPDATE attendance SET status=?, marked_by=? WHERE id=? AND status=?',
+        [request.requested_status, request.faculty_id, request.attendance_id, 'ABSENT']
+      );
+    }
+    await conn.query(
+      `UPDATE attendance_correction_requests
+       SET status=?, reviewed_by=?, reviewer_note=?, reviewed_at=CURRENT_TIMESTAMP
+       WHERE id=? AND status='PENDING'`,
+      [decision, req.user.id, reviewerNote, requestId]
+    );
+    await conn.commit();
+    res.json({ id: requestId, status: decision, message: `Correction request ${decision.toLowerCase()}.` });
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+}));
+
 module.exports = router;
