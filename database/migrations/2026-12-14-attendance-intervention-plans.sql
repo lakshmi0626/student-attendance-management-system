@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS attendance_intervention_plans (
   updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   CONSTRAINT fk_intervention_student FOREIGN KEY (student_id) REFERENCES students(id) ON DELETE CASCADE,
   CONSTRAINT fk_intervention_subject FOREIGN KEY (subject_id) REFERENCES subjects(id) ON DELETE SET NULL,
-  CONSTRAINT fk_intervention_creator FOREIGN KEY (created_by) REFERENCES faculty(id) ON DELETE CASCADE,
+  CONSTRAINT fk_intervention_creator FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE CASCADE,
   CONSTRAINT chk_intervention_target CHECK (target_percentage >= 75 AND target_percentage <= 100),
   INDEX idx_intervention_student_status (student_id,status,due_date),
   INDEX idx_intervention_subject_status (subject_id,status),
