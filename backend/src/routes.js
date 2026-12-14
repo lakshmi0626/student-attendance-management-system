@@ -879,8 +879,7 @@ router.get('/interventions/at-risk',auth,allow('FACULTY','ADMIN'),asyncHandler(a
          sub.id subject_id,sub.name subject_name,COUNT(a.id) conducted,
          SUM(a.status='PRESENT') present,SUM(a.status='ABSENT') absent,
          SUM(a.status='LATE') late,
-         SUM(a.status='ABSENT' AND x.session_date>=DATE_SUB(CURDATE(),INTERVAL 14 DAY)) recent_absences,
-         SUM(a.status='ABSENT' AND x.session_date>=DATE_SUB(CURDATE(),INTERVAL 14 DAY)) absence_streak
+         SUM(a.status='ABSENT' AND x.session_date>=DATE_SUB(CURDATE(),INTERVAL 14 DAY)) recent_absences
   FROM students st JOIN users u ON u.id=st.user_id
   JOIN classes c ON c.id=st.class_id
   JOIN attendance a ON a.student_id=st.id
