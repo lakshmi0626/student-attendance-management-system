@@ -85,3 +85,11 @@ tbody tr:hover{background:#fafaf7}
 .intervention-card .form-grid label{min-width:0}
 .intervention-card .form-grid textarea{width:100%;min-width:0;border:1px solid #deded5;border-radius:8px;padding:10px;background:#fff;font:inherit}
 @media(max-width:760px){.intervention-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.intervention-card{padding:14px}}
+
+
+/* Student attendance scenario planner */
+.forecast-form{align-items:end;max-width:760px}
+.forecast-form label{display:grid;gap:7px;font-size:13px;font-weight:600;color:#53574d}
+.forecast-form input{width:100%;border:1px solid #deded5;border-radius:8px;padding:11px;background:#fff;color:#292b25;font:inherit}
+.forecast-notes{padding-left:20px;display:grid;gap:10px;color:#62665c;font-size:13px;line-height:1.6}
+@media(max-width:620px){.forecast-form{grid-template-columns:1fr}.forecast-form .full{grid-column:auto}}
