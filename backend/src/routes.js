@@ -309,4 +309,47 @@ router.get('/student/summary',auth,allow('STUDENT'),asyncHandler(async(req,res)=
  }));
 }));
 
+const { buildAttendanceInsights } = require('./attendance-insights');
+
+// Student attendance health, monthly trend and early-warning insights.
+router.get('/student/insights', auth, allow('STUDENT'), asyncHandler(async (req, res) => {
+  const [subjects] = await db.query(
+    `SELECT sub.id subject_id, sub.name subject_name, COUNT(*) conducted,
+            SUM(a.status='PRESENT') present, SUM(a.status='ABSENT') absent,
+            SUM(a.status='LATE') late
+     FROM attendance a
+     JOIN students s ON s.id=a.student_id
+     JOIN attendance_sessions x ON x.id=a.session_id
+     JOIN subjects sub ON sub.id=x.subject_id
+     WHERE s.user_id=?
+     GROUP BY sub.id, sub.name
+     ORDER BY sub.name`,
+    [req.user.id]
+  );
+  const [recent] = await db.query(
+    `SELECT x.subject_id, a.status, x.session_date, x.id session_id
+     FROM attendance a
+     JOIN students s ON s.id=a.student_id
+     JOIN attendance_sessions x ON x.id=a.session_id
+     WHERE s.user_id=?
+     ORDER BY x.session_date DESC, x.id DESC
+     LIMIT 500`,
+    [req.user.id]
+  );
+  const [trend] = await db.query(
+    `SELECT DATE_FORMAT(x.session_date, '%Y-%m') month,
+            COUNT(*) conducted, SUM(a.status='PRESENT') present,
+            SUM(a.status='ABSENT') absent, SUM(a.status='LATE') late
+     FROM attendance a
+     JOIN students s ON s.id=a.student_id
+     JOIN attendance_sessions x ON x.id=x.id
+     WHERE s.user_id=?
+       AND x.session_date >= DATE_FORMAT(DATE_SUB(CURDATE(), INTERVAL 5 MONTH), '%Y-%m-01')
+     GROUP BY DATE_FORMAT(x.session_date, '%Y-%m')
+     ORDER BY month`,
+    [req.user.id]
+  );
+  res.json(buildAttendanceInsights(subjects, recent, trend));
+}));
+
 module.exports = router;
