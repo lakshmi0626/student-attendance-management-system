@@ -946,22 +946,32 @@ router.post('/interventions',auth,allow('FACULTY','ADMIN'),asyncHandler(async(re
  }catch(error){await conn.rollback();throw error;}finally{conn.release();}
 }));
 
+
 router.patch('/interventions/:id/progress',auth,allow('STUDENT','FACULTY','ADMIN'),asyncHandler(async(req,res)=>{
  const id=Number(req.params.id);
  if(!Number.isSafeInteger(id)||id<=0) return res.status(400).json({message:'Choose a valid intervention plan.'});
  const access=interventionAccess(req.user);
- const [rows]=await db.query(interventionSelect+' WHERE ip.id=?'+access.sql,[id,...access.params]);
- if(!rows[0]) return res.status(404).json({message:'Intervention plan not found in your access scope.'});
- if(rows[0].status!=='ACTIVE') return res.status(409).json({message:'Only active plans can be updated.'});
- const current=parseStoredActionItems(rows[0].action_items);
- const parsed=normalizeProgress(req.body,current);
- if(parsed.error) return res.status(400).json({message:parsed.error});
- const [result]=await db.query(
-  "UPDATE attendance_intervention_plans SET action_items=? WHERE id=? AND status='ACTIVE'",
-  [JSON.stringify(parsed.value.actionItems),id]
- );
- if(!result.affectedRows) return res.status(409).json({message:'Plan changed before progress could be saved. Refresh and retry.'});
- res.json({id,progressPercentage:parsed.value.progressPercentage,completedCount:parsed.value.completedCount,totalCount:parsed.value.totalCount,message:'Progress saved.'});
+ const conn=await db.getConnection();
+ try{
+  await conn.beginTransaction();
+  const [rows]=await conn.query(
+   `SELECT ip.id,ip.status,ip.action_items FROM attendance_intervention_plans ip
+    JOIN students st ON st.id=ip.student_id
+    WHERE ip.id=?${access.sql} FOR UPDATE`,
+   [id,...access.params]
+  );
+  if(!rows[0]){await conn.rollback();return res.status(404).json({message:'Intervention plan not found in your access scope.'});}
+  if(rows[0].status!=='ACTIVE'){await conn.rollback();return res.status(409).json({message:'Only active plans can be updated.'});}
+  const current=parseStoredActionItems(rows[0].action_items);
+  const parsed=normalizeProgress(req.body,current);
+  if(parsed.error){await conn.rollback();return res.status(400).json({message:parsed.error});}
+  await conn.query(
+   "UPDATE attendance_intervention_plans SET action_items=? WHERE id=? AND status='ACTIVE'",
+   [JSON.stringify(parsed.value.actionItems),id]
+  );
+  await conn.commit();
+  res.json({id,progressPercentage:parsed.value.progressPercentage,completedCount:parsed.value.completedCount,totalCount:parsed.value.totalCount,message:'Progress saved.'});
+ }catch(error){await conn.rollback();throw error;}finally{conn.release();}
 }));
 
 router.patch('/interventions/:id/status',auth,allow('FACULTY','ADMIN'),asyncHandler(async(req,res)=>{
