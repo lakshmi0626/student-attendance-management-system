@@ -280,3 +280,94 @@ test('aggregates cancelled and active plans without changing checklist totals', 
   assert.equal(metrics.completedActions, 1);
   assert.equal(metrics.totalActions, 2);
 });
+
+
+test('rejects action item payloads with non-object entries', () => {
+  assert.ok(normalizeActionItems([null, { title: 'Valid action' }]).error);
+  assert.ok(normalizeActionItems(['Attend classes', { title: 'Meet mentor' }]).error);
+  assert.ok(normalizeActionItems([{ title: 'Attend classes' }, { title: 'Meet mentor', description: 42 }]).error);
+});
+
+test('trims action item descriptions and keeps empty descriptions optional', () => {
+  const result = normalizeActionItems([
+    { title: '  Attend classes  ', description: '  Attend every scheduled lecture.  ' },
+    { title: '  Meet faculty mentor  ' }
+  ]);
+  assert.equal(result.value[0].title, 'Attend classes');
+  assert.equal(result.value[0].description, 'Attend every scheduled lecture.');
+  assert.equal(result.value[1].description, '');
+});
+
+test('rejects invalid calendar dates and malformed current date during plan validation', () => {
+  assert.ok(normalizeIntervention({ ...validBody(), due_date: '2026-02-29' }, '2026-02-01').error);
+  assert.ok(normalizeIntervention(validBody(), 'today').error);
+  assert.ok(normalizeIntervention({ ...validBody(), due_date: '2026-12-14T00:00:00Z' }, '2026-12-14').error);
+});
+
+test('rejects oversized plan reasons and titles', () => {
+  assert.ok(normalizeIntervention({ ...validBody(), reason: 'r'.repeat(1001) }, '2026-12-14').error);
+  assert.ok(normalizeIntervention({ ...validBody(), title: 't'.repeat(121) }, '2026-12-14').error);
+});
+
+test('rejects malformed completed item lists and duplicate identifiers', () => {
+  const items = normalizeActionItems(validBody().action_items).value;
+  assert.ok(normalizeProgress({}, items).error);
+  assert.ok(normalizeProgress({ completed_item_ids: [1, 1] }, items).error);
+  assert.ok(normalizeProgress({ completed_item_ids: [1, 'invalid'] }, items).error);
+  assert.ok(normalizeProgress({ completed_item_ids: [0] }, items).error);
+});
+
+test('marks every action complete only when every known item is selected', () => {
+  const items = normalizeActionItems(validBody().action_items).value;
+  const result = normalizeProgress({ completed_item_ids: [1, 2, 3] }, items, '2026-12-18T10:00:00.000Z');
+  assert.equal(result.value.progressPercentage, 100);
+  assert.equal(result.value.completedCount, 3);
+  assert.ok(result.value.actionItems.every(item => item.completed));
+  assert.ok(result.value.actionItems.every(item => item.completedAt === '2026-12-18T10:00:00.000Z'));
+});
+
+test('does not count absent action lists as completed progress', () => {
+  const result = summarizePlan({ id: 22, status: 'ACTIVE', action_items: null });
+  assert.equal(result.completedCount, 0);
+  assert.equal(result.totalCount, 0);
+  assert.equal(result.progressPercentage, 0);
+});
+
+test('risk score never exceeds one hundred for severe attendance patterns', () => {
+  const result = calculateRiskScore({ percentage: 0, conducted: 100, recentAbsences: 100 });
+  assert.equal(result.score, 100);
+  assert.equal(result.level, 'CRITICAL');
+});
+
+test('risk score is deterministic for identical attendance evidence', () => {
+  const input = { percentage: 62.5, conducted: 16, recentAbsences: 4 };
+  assert.deepEqual(calculateRiskScore(input), calculateRiskScore(input));
+});
+
+test('session recovery estimate returns zero for a full attendance record', () => {
+  assert.equal(sessionsToTarget(10, 10), 0);
+  assert.equal(sessionsToTarget(75, 100, 75), 0);
+});
+
+test('summarizes a mixed intervention register without losing completed action counts', () => {
+  const result = summarizeInterventionMetrics([
+    { id: 1, status: 'ACTIVE', due_date: '2099-01-01', action_items: [{ id: 1, completed: true }, { id: 2, completed: false }] },
+    { id: 2, status: 'COMPLETED', due_date: '2026-01-01', action_items: [{ id: 1, completed: true }] },
+    { id: 3, status: 'CANCELLED', due_date: '2026-01-01', action_items: [{ id: 1, completed: false }] }
+  ]);
+  assert.equal(result.total, 3);
+  assert.equal(result.ACTIVE, 1);
+  assert.equal(result.COMPLETED, 1);
+  assert.equal(result.CANCELLED, 1);
+  assert.equal(result.completedActions, 2);
+  assert.equal(result.totalActions, 4);
+});
+
+test('sorts severe attendance risk ahead of moderate attendance risk', () => {
+  const result = summarizeRiskRows([
+    { student_id: 2, student_name: 'Moderate', roll_number: 'M2', year_level: 2, section: 'A', subject_id: 1, subject_name: 'Maths', conducted: 10, present: 6, absent: 4, late: 0, recent_absences: 0 },
+    { student_id: 1, student_name: 'Critical', roll_number: 'C1', year_level: 2, section: 'A', subject_id: 1, subject_name: 'Maths', conducted: 10, present: 3, absent: 7, late: 0, recent_absences: 5 }
+  ]);
+  assert.equal(result[0].studentId, 1);
+  assert.ok(result[0].score >= result[1].score);
+});
