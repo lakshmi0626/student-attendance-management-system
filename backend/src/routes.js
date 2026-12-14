@@ -871,8 +871,7 @@ function parseStoredActionItems(value) {
 }
 
 router.get('/interventions/at-risk',auth,allow('FACULTY','ADMIN'),asyncHandler(async(req,res)=>{
- const threshold=req.query.threshold===undefined?75:Number(req.query.threshold);
- if(!Number.isFinite(threshold)||threshold<1||threshold>100) return res.status(400).json({message:'Threshold must be between 1 and 100.'});
+ const threshold=75;
  const access=interventionAccess(req.user);
  const [rows]=await db.query(`
   SELECT st.id student_id,u.name student_name,st.roll_number,c.year_level,c.section,
