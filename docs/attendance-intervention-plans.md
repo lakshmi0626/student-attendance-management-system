@@ -1,41 +1,90 @@
-# Attendance early-warning and recovery plans
+
+# Attendance intervention and recovery plans
 
 ## Purpose
 
-The early-warning workflow turns attendance trends into an actionable support process. It identifies students whose recorded attendance is below the institution's 75% target, ranks cases using multiple transparent factors, and lets faculty agree on a small set of measurable recovery actions with each student.
+The intervention workflow turns attendance records into a review queue and a practical student support plan. It helps faculty identify students who may need support early, agree on achievable steps, and follow up on progress. It is not a disciplinary or automated eligibility decision.
 
-## Risk calculation
+## Risk watchlist
 
-The dashboard reports recorded attendance only; it does not infer attendance for sessions that have not been marked. Students with no recorded sessions are excluded from risk lists. The risk score combines the gap from the 75% target, a severe gap below 60%, a recent absence streak, and repeated absences in the recent window. Scores are capped at 100 and sorted from highest risk to lowest. The score is a triage aid, not a disciplinary decision or prediction of student intent.
+`GET /api/interventions/at-risk` is available to faculty and administrators.
 
-## Faculty workflow
+- The default attendance threshold is 75 percent; pass `threshold` to request another value from 1 through 100.
+- Results are calculated from recorded sessions, grouped by student and subject.
+- Faculty results are restricted to classes in their teaching assignments.
+- Students without recorded sessions are not treated as having zero attendance.
+- Each row includes present, absent, late, conducted counts, attendance percentage, risk level, risk score, risk factors, and an estimated number of future present sessions required to reach the 75 percent target.
+- Risk levels are based on configured attendance bands and the risk score; review underlying counts before deciding on an intervention.
+- Results are capped to keep the endpoint responsive.
 
-1. Open Early warning from the faculty workspace.
-2. Review students below the attendance target in assigned classes and subjects.
-3. Inspect the risk score, attendance percentage, missed sessions, and sessions needed to return to the target.
-4. Create a recovery plan with a reason, target percentage, due date, and 2–12 action items.
-5. Review the student's checklist progress.
-6. Complete or cancel the plan with an explanatory faculty note.
+## Plan lifecycle
 
-Faculty API access is restricted to class/subject assignments belonging to the authenticated faculty account. Administrators can review all plans.
+The database migration `database/migrations/2026-12-14-attendance-intervention-plans.sql` creates `attendance_intervention_plans`.
 
-## Student workflow
+A plan stores the student, optional subject, creator account, title, reason, target percentage, deadline, ordered JSON action checklist, status, faculty outcome note, and timestamps.
 
-Students see only their own plans. They can update the completed checklist item identifiers, see the percentage of tasks completed, and read the agreed target, reason, due date, and faculty feedback. Students cannot change the plan title, target, deadline, or lifecycle status.
+Supported statuses:
 
-## API overview
+| Status | Meaning |
+| --- | --- |
+| ACTIVE | Student and faculty are working through the action checklist. |
+| COMPLETED | Faculty has recorded an outcome note and closed the plan. |
+| CANCELLED | Faculty has stopped the plan. |
 
-- `GET /api/faculty/at-risk-students`: return at-risk students from assigned classes. Supports an optional subject filter.
-- `GET /api/faculty/interventions`: list plans in the faculty member's assignment scope.
-- `POST /api/faculty/interventions`: create a plan for a student in an assigned class; optional subject must also be assigned.
-- `PATCH /api/faculty/interventions/:id`: change plan status and provide an outcome note.
-- `GET /api/student/interventions`: list plans for the authenticated student.
-- `PATCH /api/student/interventions/:id/progress`: update completed checklist item IDs for an active plan.
+Only one active plan is allowed per student and subject (including an overall plan with no subject). The API checks for an existing active plan before insertion.
 
-## Data integrity and privacy
+## API endpoints
 
-The student identity is resolved from the authenticated session on student routes. Faculty writes verify the student and subject against faculty assignments. All query values are parameterized. A transaction locks the student row while creating a plan and prevents multiple active plans for the same student and subject. A plan is a support record and never changes attendance marks. Student lists are scoped by their own user ID and staff lists are scoped by assignment.
+### Faculty and administrator
 
-## Database and verification
+- `GET /api/interventions/at-risk?threshold=75` — list students below the requested attendance threshold.
+- `GET /api/interventions?status=ACTIVE` — list plans. Faculty see plans for their assigned classes; administrators see all plans.
+- `POST /api/interventions` — create a plan using `student_id`, optional `subject_id`, `title`, `reason`, `target_percentage`, `due_date`, and 2–12 `action_items`.
+- `PATCH /api/interventions/:id/status` — complete or cancel an active plan. Completing requires a faculty outcome note.
 
-Apply `database/migrations/2026-12-14-attendance-intervention-plans.sql` after the base schema. Run `npm test` and `npm run check` in `backend`. The unit suite covers thresholds, risk scoring, target recovery calculations, action checklist validation, progress tracking, lifecycle transitions, response mapping and risk ranking.
+Faculty can create a plan only for a student in an assigned class. When a subject is selected, it must belong to the student's department and be assigned to the faculty member.
+
+### Student, faculty and administrator
+
+- `GET /api/interventions?status=ACTIVE` — list plans visible to the authenticated user. Students see only their own plans.
+- `PATCH /api/interventions/:id/progress` — submit the checklist's `completed_item_ids`. The API validates IDs against the plan's stored action items and preserves completion timestamps.
+
+Students can update checklist progress only for their own plans. Faculty access is limited to their assigned classes. All endpoints require authentication and role authorization.
+
+## Validation and operational rules
+
+- Plan titles are 5–120 characters; reasons are 10–1,000 characters.
+- Targets must be between 75 and 100 percent.
+- Due dates must be valid ISO dates and cannot be in the past.
+- Action checklists contain 2–12 unique, non-empty items.
+- Each item has a stable ID; unknown IDs cannot be marked complete.
+- Progress is derived from completed checklist items, not an arbitrary percentage supplied by a client.
+- Only active plans accept checklist updates.
+- Completion requires a faculty note to preserve the outcome.
+- Parameterized SQL is used for user-supplied values; the authenticated account determines the plan creator.
+
+## Setup and verification
+
+Apply the migration to the configured MySQL database after the existing schema and earlier migrations. Start the backend and frontend using the repository README instructions.
+
+Run the backend checks:
+
+```bash
+cd backend
+npm test
+npm run check
+```
+
+Build the frontend:
+
+```bash
+cd frontend
+npm install
+npm run build
+```
+
+The automated unit tests cover attendance thresholds, risk scoring, recovery estimates, date and text validation, action item normalization, progress history, lifecycle validation, response mapping, and aggregate metrics.
+
+## Responsible use
+
+A low attendance percentage is a prompt for a conversation, not proof of misconduct. Faculty should check whether records are complete and discuss relevant circumstances with the student. Recovery plans should use supportive, realistic actions and be reviewed by a person. The feature does not change attendance records, calculate grades, or make automated academic decisions.
