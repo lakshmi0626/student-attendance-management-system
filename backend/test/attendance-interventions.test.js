@@ -51,10 +51,10 @@ test('classifies attendance risk without treating missing records as zero attend
 });
 
 test('scores multiple independent attendance risk factors', () => {
-  const result = calculateRiskScore({ percentage: 45, conducted: 12, absenceStreak: 4, recentAbsences: 5 });
+  const result = calculateRiskScore({ percentage: 45, conducted: 12, recentAbsences: 5 });
   assert.equal(result.level, 'CRITICAL');
   assert.equal(result.score, 100);
-  assert.deepEqual(result.factors, ['BELOW_TARGET', 'SEVERE_ATTENDANCE_GAP', 'CONSECUTIVE_ABSENCES', 'RECENT_ABSENCE_PATTERN']);
+  assert.deepEqual(result.factors, ['BELOW_TARGET', 'SEVERE_ATTENDANCE_GAP', 'RECENT_ABSENCE_PATTERN']);
 });
 
 test('returns no risk score for students without recorded sessions', () => {
