@@ -5,7 +5,6 @@ const MAX_ACTION_ITEMS = 12;
 const MAX_TITLE_LENGTH = 120;
 const MAX_REASON_LENGTH = 1000;
 const MAX_NOTE_LENGTH = 500;
-const DAY_MS = 86400000;
 
 function numeric(value, fallback = 0) {
   const result = Number(value);
@@ -33,14 +32,13 @@ function classifyRisk(percentage, conducted = 1) {
   return 'ON_TRACK';
 }
 
-function calculateRiskScore({ percentage, conducted, absenceStreak = 0, recentAbsences = 0 } = {}) {
+function calculateRiskScore({ percentage, conducted, recentAbsences = 0 } = {}) {
   if (numeric(conducted) < 1) return { score: 0, level: 'INSUFFICIENT_DATA', factors: [] };
   const rate = attendancePercentage(numeric(percentage) * numeric(conducted) / 100, conducted);
   let score = Math.max(0, Math.min(70, Math.round((75 - rate) * 1.4)));
   const factors = [];
   if (rate < 75) factors.push('BELOW_TARGET');
   if (rate < 60) { score += 15; factors.push('SEVERE_ATTENDANCE_GAP'); }
-  if (numeric(absenceStreak) >= 3) { score += 10; factors.push('CONSECUTIVE_ABSENCES'); }
   if (numeric(recentAbsences) >= 4) { score += 5; factors.push('RECENT_ABSENCE_PATTERN'); }
   score = Math.min(100, score);
   const level = score >= 75 ? 'CRITICAL' : score >= 55 ? 'HIGH' : score >= 30 ? 'MEDIUM' : score > 0 ? 'LOW' : 'ON_TRACK';
