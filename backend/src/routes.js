@@ -338,6 +338,31 @@ router.get('/student/attendance',auth,allow('STUDENT'),asyncHandler(async(req,re
  if(status){sql+=' AND a.status=?';p.push(status);}
  sql+=' ORDER BY x.session_date DESC,sub.name';const [r]=await db.query(sql,p);res.json(r);
 }));
+
+const { buildAttendanceForecast } = require('./attendance-forecast');
+
+// A student-only planning tool; query parameters describe hypothetical future sessions.
+router.get('/student/forecast',auth,allow('STUDENT'),asyncHandler(async(req,res)=>{
+ const plannedPresent=req.query.plannedPresent===undefined?'0':req.query.plannedPresent;
+ const plannedAbsent=req.query.plannedAbsent===undefined?'0':req.query.plannedAbsent;
+ const [subjects]=await db.query(
+  `SELECT sub.id subject_id,sub.name subject_name,COUNT(*) conducted,
+          SUM(a.status='PRESENT') present,SUM(a.status='ABSENT') absent,
+          SUM(a.status='LATE') late
+   FROM attendance a
+   JOIN students st ON st.id=a.student_id
+   JOIN attendance_sessions x ON x.id=a.session_id
+   JOIN subjects sub ON sub.id=x.subject_id
+   WHERE st.user_id=? AND x.session_date<=CURDATE()
+   GROUP BY sub.id,sub.name
+   ORDER BY sub.name`,
+  [req.user.id]
+ );
+ const result=buildAttendanceForecast(subjects,plannedPresent,plannedAbsent);
+ if(result.error)return res.status(400).json({message:result.error});
+ res.json(result);
+}));
+
 router.get('/student/summary',auth,allow('STUDENT'),asyncHandler(async(req,res)=>{
  const [r]=await db.query(`SELECT sub.id subject_id,sub.name subject_name,COUNT(*) conducted,
  SUM(a.status='PRESENT') present,SUM(a.status='ABSENT') absent,SUM(a.status='LATE') late,
