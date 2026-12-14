@@ -182,3 +182,101 @@ test('aggregates intervention plan and checklist metrics', () => {
   assert.equal(metrics.completedActions, 2);
   assert.equal(metrics.totalActions, 3);
 });
+
+
+test('classifies risk levels at every configured boundary', () => {
+  assert.equal(classifyRisk(49.9, 10), 'CRITICAL');
+  assert.equal(classifyRisk(50, 10), 'HIGH');
+  assert.equal(classifyRisk(59.9, 10), 'HIGH');
+  assert.equal(classifyRisk(60, 10), 'MEDIUM');
+  assert.equal(classifyRisk(74.9, 10), 'MEDIUM');
+  assert.equal(classifyRisk(75, 10), 'ON_TRACK');
+  assert.equal(classifyRisk(100, 10), 'ON_TRACK');
+});
+
+test('calculates safe risk scores for invalid numeric inputs', () => {
+  assert.equal(attendancePercentage('bad', 10), 0);
+  assert.equal(attendancePercentage(10, 'bad'), 0);
+  assert.equal(attendancePercentage(20, 10), 100);
+  assert.equal(attendancePercentage(-2, 10), 0);
+  assert.equal(calculateRiskScore({ percentage: 90, conducted: 10 }).score, 0);
+});
+
+test('risk factors are independently included only when their thresholds are met', () => {
+  const mild = calculateRiskScore({ percentage: 70, conducted: 10, recentAbsences: 2 });
+  assert.deepEqual(mild.factors, ['BELOW_TARGET']);
+  const repeated = calculateRiskScore({ percentage: 58, conducted: 10, recentAbsences: 4 });
+  assert.ok(repeated.factors.includes('SEVERE_ATTENDANCE_GAP'));
+  assert.ok(repeated.factors.includes('RECENT_ABSENCE_PATTERN'));
+  assert.equal(repeated.factors.includes('CONSECUTIVE_ABSENCES'), false);
+});
+
+test('session recovery estimate respects custom targets and already achieved targets', () => {
+  assert.equal(sessionsToTarget(5, 10, 75), 10);
+  assert.equal(sessionsToTarget(7, 10, 80), 5);
+  assert.equal(sessionsToTarget(9, 10, 90), 0);
+  assert.equal(sessionsToTarget(1, 10, 100), 0);
+});
+
+test('rejects invalid action item collections and duplicate names regardless of case', () => {
+  assert.ok(normalizeActionItems(null).error);
+  assert.ok(normalizeActionItems([{ title: 'Same task' }, { title: 'SAME TASK' }]).error);
+  assert.ok(normalizeActionItems([{ title: 'Valid task', description: 'x'.repeat(301) }, { title: 'Another valid task' }]).error);
+  assert.ok(normalizeActionItems([{ title: 'x'.repeat(121) }, { title: 'Another valid task' }]).error);
+});
+
+test('preserves action item order and stable ids across repeated progress changes', () => {
+  const initial = normalizeActionItems([
+    { title: 'Attend lectures' },
+    { title: 'Review notes' },
+    { title: 'Meet mentor' }
+  ]).value;
+  const first = normalizeProgress({ completed_item_ids: [2] }, initial, '2026-12-15T09:00:00.000Z').value;
+  const second = normalizeProgress({ completed_item_ids: [1, 2] }, first.actionItems, '2026-12-16T09:00:00.000Z').value;
+  assert.deepEqual(second.actionItems.map(item => item.id), [1, 2, 3]);
+  assert.deepEqual(second.actionItems.map(item => item.title), ['Attend lectures', 'Review notes', 'Meet mentor']);
+  assert.equal(second.actionItems[1].completedAt, '2026-12-15T09:00:00.000Z');
+  assert.equal(second.progressPercentage, 67);
+});
+
+test('removing a completed action clears its completion timestamp', () => {
+  const items = normalizeActionItems([{ title: 'Attend lectures' }, { title: 'Review notes' }]).value;
+  const first = normalizeProgress({ completed_item_ids: [1] }, items, '2026-12-15T09:00:00.000Z').value;
+  const second = normalizeProgress({ completed_item_ids: [] }, first.actionItems, '2026-12-16T09:00:00.000Z').value;
+  assert.equal(second.actionItems[0].completed, false);
+  assert.equal(second.actionItems[0].completedAt, null);
+  assert.equal(second.progressPercentage, 0);
+});
+
+test('requires a completion outcome note and validates cancellation notes', () => {
+  assert.ok(normalizePlanStatus({ status: 'COMPLETED' }).error);
+  assert.ok(normalizePlanStatus({ status: 'COMPLETED', faculty_note: 'No' }).error);
+  assert.equal(normalizePlanStatus({ status: 'COMPLETED', faculty_note: 'Student achieved target.' }).value.status, 'COMPLETED');
+  assert.equal(normalizePlanStatus({ status: 'CANCELLED', faculty_note: 'Schedule changed.' }).value.status, 'CANCELLED');
+});
+
+test('maps optional subject and faculty details when the plan is overall', () => {
+  const result = summarizePlan({
+    id: '10', student_id: '13', student_name: 'Student Two', roll_number: 'CS013',
+    year_level: 3, section: 'B', subject_id: null, subject_name: null,
+    title: 'Overall attendance support', reason: 'Attendance needs improvement.',
+    target_percentage: '85', due_date: '2026-12-29', status: 'ACTIVE',
+    action_items: [{ id: 1, title: 'Attend classes', completed: false }, { id: 2, title: 'Meet mentor', completed: false }]
+  });
+  assert.equal(result.subjectId, null);
+  assert.equal(result.subjectName, 'Overall attendance');
+  assert.equal(result.progressPercentage, 0);
+  assert.equal(result.totalCount, 2);
+});
+
+test('aggregates cancelled and active plans without changing checklist totals', () => {
+  const metrics = summarizeInterventionMetrics([
+    { id: 1, status: 'CANCELLED', due_date: '2026-12-28', action_items: [{ id: 1, completed: false }] },
+    { id: 2, status: 'ACTIVE', due_date: '2099-12-28', action_items: [{ id: 1, completed: true }] }
+  ]);
+  assert.equal(metrics.total, 2);
+  assert.equal(metrics.CANCELLED, 1);
+  assert.equal(metrics.ACTIVE, 1);
+  assert.equal(metrics.completedActions, 1);
+  assert.equal(metrics.totalActions, 2);
+});
