@@ -9,14 +9,14 @@ const logout=()=>{localStorage.removeItem('attendance_token');setToken(null);set
 if(!token)return <Login onLogin={login}/>;if(!user)return <div className="loading">Loading your workspace…</div>;
 return <Shell user={user} logout={logout}><Routes>
 <Route path="/" element={<Navigate to="/dashboard" replace/>}/><Route path="/dashboard" element={<Dashboard user={user}/>}/>
-{user.role==='ADMIN'&&<><Route path="/students" element={<ResourcePage title="Students" endpoint="/admin/students" kind="students"/>}/><Route path="/faculty" element={<ResourcePage title="Faculty" endpoint="/admin/faculty" kind="faculty"/>}/><Route path="/departments" element={<ResourcePage title="Departments" endpoint="/admin/departments" kind="departments"/>}/><Route path="/classes" element={<ResourcePage title="Classes" endpoint="/admin/classes" kind="classes"/>}/><Route path="/subjects" element={<ResourcePage title="Subjects" endpoint="/admin/subjects" kind="subjects"/>}/><Route path="/assignments" element={<Assignments/>}/><Route path="/reports" element={<Reports/>}/></>}
-{user.role==='FACULTY'&&<><Route path="/attendance" element={<MarkAttendance/>}/><Route path="/reports" element={<FacultyHistory/>}/></>}
-{user.role==='STUDENT'&&<><Route path="/my-attendance" element={<StudentAttendance/>}/><Route path="/profile" element={<Profile/>}/></>}
+{user.role==='ADMIN'&&<><Route path="/students" element={<ResourcePage title="Students" endpoint="/admin/students" kind="students"/>}/><Route path="/faculty" element={<ResourcePage title="Faculty" endpoint="/admin/faculty" kind="faculty"/>}/><Route path="/departments" element={<ResourcePage title="Departments" endpoint="/admin/departments" kind="departments"/>}/><Route path="/classes" element={<ResourcePage title="Classes" endpoint="/admin/classes" kind="classes"/>}/><Route path="/subjects" element={<ResourcePage title="Subjects" endpoint="/admin/subjects" kind="subjects"/>}/><Route path="/assignments" element={<Assignments/>}/><Route path="/reports" element={<Reports/>}/><Route path="/leave" element={<StaffLeaveRequests/>}/><Route path="/interventions" element={<InterventionPlans user={user}/>}/></>}
+{user.role==='FACULTY'&&<><Route path="/attendance" element={<MarkAttendance/>}/><Route path="/reports" element={<FacultyHistory/>}/><Route path="/analytics" element={<FacultyAnalytics/>}/><Route path="/corrections" element={<FacultyCorrectionRequests/>}/><Route path="/leave" element={<StaffLeaveRequests/>}/><Route path="/interventions" element={<InterventionPlans user={user}/>}/></>}
+{user.role==='STUDENT'&&<><Route path="/my-attendance" element={<StudentAttendance/>}/><Route path="/forecast" element={<StudentForecast/>}/><Route path="/insights" element={<StudentInsights/>}/><Route path="/corrections" element={<StudentCorrectionRequests/>}/><Route path="/leave" element={<StudentLeaveRequests/>}/><Route path="/interventions" element={<InterventionPlans user={user}/>}/><Route path="/profile" element={<Profile/>}/></>}
 <Route path="*" element={<Navigate to="/dashboard" replace/>}/></Routes></Shell>}
 function Login({onLogin}){const[email,setEmail]=useState(''),[password,setPassword]=useState(''),[showPw,setShowPw]=useState(false),[error,setError]=useState(''),[busy,setBusy]=useState(false);
 const submit=async e=>{e.preventDefault();setBusy(true);setError('');try{await onLogin(email,password)}catch(x){setError(x.response?.data?.message||'Unable to sign in')}finally{setBusy(false)}};
 return <div className="login-wrap"><div className="login-card"><div className="brand-mark">CA</div><p className="eyebrow">CAMPUS ADMINISTRATION</p><h1>Welcome back</h1><p className="muted">Sign in to manage attendance and academic records.</p><form onSubmit={submit}><label htmlFor="login-email">Email address</label><input id="login-email" type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} required/><label htmlFor="login-password">Password</label><input id="login-password" type={showPw?'text':'password'} autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/><button type="button" className="text-btn" onClick={()=>setShowPw(v=>!v)} aria-pressed={showPw}>{showPw?'Hide password':'Show password'}</button><button className="primary full" disabled={busy}>{busy?'Signing in…':'Sign in'}</button>{error&&<p className="error" role="alert">{error}</p>}</form><p className="hint">Initial admin: <button type="button" className="text-btn" onClick={()=>{setEmail('admin@college.edu');setPassword('Admin@12345');}}>Fill demo credentials</button></p></div></div>}
-function Shell({user,logout,children}){const[open,setOpen]=useState(false);const links=user.role==='ADMIN'?[['/dashboard','Overview',LayoutDashboard],['/students','Students',GraduationCap],['/faculty','Faculty',Users],['/departments','Departments',Building2],['/classes','Classes',BookOpen],['/subjects','Subjects',ClipboardList],['/assignments','Faculty assignments',CalendarCheck],['/reports','Reports',FileBarChart]]:user.role==='FACULTY'?[['/dashboard','Overview',LayoutDashboard],['/attendance','Mark attendance',CalendarCheck],['/reports','Attendance history',FileBarChart]]:[['/dashboard','Overview',LayoutDashboard],['/my-attendance','My attendance',CalendarCheck],['/profile','My profile',Users]];
+function Shell({user,logout,children}){const[open,setOpen]=useState(false);const links=user.role==='ADMIN'?[['/dashboard','Overview',LayoutDashboard],['/students','Students',GraduationCap],['/faculty','Faculty',Users],['/departments','Departments',Building2],['/classes','Classes',BookOpen],['/subjects','Subjects',ClipboardList],['/assignments','Faculty assignments',CalendarCheck],['/reports','Reports',FileBarChart],['/leave','Leave review',CalendarCheck],['/interventions','At-risk students',AlertCircle]]:user.role==='FACULTY'?[['/dashboard','Overview',LayoutDashboard],['/attendance','Mark attendance',CalendarCheck],['/reports','Attendance history',FileBarChart],['/analytics','Teaching analytics',FileBarChart],['/corrections','Correction review',ClipboardList],['/leave','Leave review',CalendarCheck],['/interventions','At-risk students',AlertCircle]]:[['/dashboard','Overview',LayoutDashboard],['/my-attendance','My attendance',CalendarCheck],['/insights','Attendance insights',FileBarChart],['/forecast','Attendance forecast',FileBarChart],['/corrections','Attendance corrections',ClipboardList],['/leave','Leave applications',CalendarCheck],['/interventions','My recovery plan',AlertCircle],['/profile','My profile',Users]];
 return <div className="app-shell"><aside className={`sidebar ${open?'show':''}`}><div className="brand"><span className="brand-mark small">CA</span><span>Campus<span className="brand-light">Attend</span></span></div><div className="nav-label">WORKSPACE</div>{links.map(([to,label,Icon])=><NavLink onClick={()=>setOpen(false)} className={({isActive})=>`nav-link ${isActive?'active':''}`} to={to} key={to}><Icon size={18}/>{label}</NavLink>)}<div className="sidebar-bottom"><div className="user-mini"><div className="avatar">{user.name?.[0]}</div><div><b>{user.name}</b><small>{user.role}</small></div></div><button className="logout" onClick={logout}><LogOut size={17}/> Sign out</button></div></aside><main className="main"><header className="topbar"><button className="menu-btn" onClick={()=>setOpen(!open)}><Menu/></button><div><span className="eyebrow">COLLEGE MANAGEMENT</span><h2>{user.role==='ADMIN'?'Administration':user.role==='FACULTY'?'Faculty workspace':'Student portal'}</h2></div><div className="top-user"><span>{new Date().toLocaleDateString('en-IN',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}</span><div className="avatar">{user.name?.[0]}</div></div></header><section className="content">{children}</section></main></div>}
 function PageHead({eyebrow,title,desc,action}){return <div className="page-head"><div><p className="eyebrow">{eyebrow}</p><h1>{title}</h1><p className="muted">{desc}</p></div>{action}</div>}
 function Dashboard({user}){const[data,setData]=useState(null),[error,setError]=useState('');useEffect(()=>{if(user.role==='ADMIN')api.get('/admin/dashboard').then(r=>setData(r.data)).catch(e=>setError(e.response?.data?.message||'Could not load dashboard'))},[]);
@@ -24,6 +24,240 @@ if(user.role!=='ADMIN')return user.role==='FACULTY'?<FacultyHome/>:<StudentHome/
 return <><PageHead eyebrow="OVERVIEW" title="Good day, administrator" desc="Here's what's happening across your college today."/><div className="stat-grid">{[['Total students',data?.students??'—','Students enrolled'],['Faculty members',data?.faculty??'—','Teaching staff'],['Total classes',data?.classes??'—','Active class groups'],["Today's present",data?.present??'—','Present records']].map(([a,b,c],i)=><div className="stat-card" key={a}><div className="stat-top"><span>{a}</span><span className="stat-icon">{[GraduationCap,Users,BookOpen,CheckCircle2].map((I,j)=>i===j?<I size={19}/>:null)}</span></div><strong>{b}</strong><small>{c}</small></div>)}</div><div className="dashboard-grid"><div className="panel chart-panel"><div className="panel-head"><div><h3>Attendance trends</h3><p className="muted">Present records over the last 7 days</p></div><span className="pill">7 days</span></div><div className="chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={data?.trend||[]}><defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#78936f" stopOpacity={.28}/><stop offset="95%" stopColor="#78936f" stopOpacity={0}/></linearGradient></defs><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#ecebe5"/><XAxis dataKey="date" tick={{fontSize:11}}/><YAxis allowDecimals={false} tick={{fontSize:11}}/><Tooltip/><Area type="monotone" dataKey="present" stroke="#78936f" fill="url(#fill)" strokeWidth={2.5}/></AreaChart></ResponsiveContainer></div></div><div className="panel overall"><p className="eyebrow">OVERALL ATTENDANCE</p><strong>{data?.overallPercentage??0}%</strong><div className="progress"><span style={{width:`${data?.overallPercentage||0}%`}}/></div><p className="muted">Across all recorded attendance entries</p><div className="mini-stat"><span>Absent today</span><b>{data?.absent??0}</b></div><div className="mini-stat"><span>Present today</span><b>{data?.present??0}</b></div></div></div><div className="panel"><div className="panel-head"><h3>Recent attendance activity</h3><span className="pill">Latest updates</span></div><div className="table-wrap"><table><thead><tr><th>Student</th><th>Subject</th><th>Date</th><th>Status</th></tr></thead><tbody>{(data?.recent||[]).map((r,i)=><tr key={i}><td>{r.student_name}</td><td>{r.subject_name}</td><td>{r.session_date}</td><td><Status value={r.status}/></td></tr>)}{!data?.recent?.length&&<Empty col="4" text="No attendance activity yet."/ >}</tbody></table></div></div>{error&&<p className="error">{error}</p>}</>}
 function FacultyHome(){const[a,setA]=useState([]);useEffect(()=>{api.get('/faculty/assignments').then(r=>setA(r.data)).catch(()=>{})},[]);return <><PageHead eyebrow="FACULTY OVERVIEW" title="Your teaching workspace" desc="Review your assigned classes and take attendance."/><div className="stat-grid"><div className="stat-card"><span>Assigned subjects</span><strong>{a.length}</strong><small>Your current teaching load</small></div><div className="stat-card"><span>Assigned classes</span><strong>{new Set(a.map(x=>x.class_id)).size}</strong><small>Class groups</small></div></div><div className="panel"><h3>Your assignments</h3><div className="table-wrap"><table><thead><tr><th>Department</th><th>Class</th><th>Subject</th></tr></thead><tbody>{a.map(x=><tr key={x.id}><td>{x.department_name}</td><td>Year {x.year_level} · {x.section}</td><td>{x.subject_name}</td></tr>)}{!a.length&&<Empty col="3" text="No assignments yet. Contact the administrator."/ >}</tbody></table></div></div></>}
 function StudentHome(){const[s,setS]=useState([]);useEffect(()=>{api.get('/student/summary').then(r=>setS(r.data)).catch(()=>{})},[]);const avg=s.length?s.reduce((n,x)=>n+x.percentage,0)/s.length:0;return <><PageHead eyebrow="STUDENT OVERVIEW" title="Your attendance at a glance" desc="Track your subject-wise attendance and stay on top of your classes."/><div className="stat-grid"><div className="stat-card"><span>Average attendance</span><strong>{avg.toFixed(1)}%</strong><small>Across recorded subjects</small></div><div className="stat-card"><span>Subjects tracked</span><strong>{s.length}</strong><small>With attendance records</small></div></div><div className="panel"><h3>Subject-wise attendance</h3><SummaryTable rows={s}/></div></>}
+
+
+function FacultyAnalytics(){
+ const [data,setData]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true);
+ useEffect(()=>{let active=true;api.get('/faculty/analytics').then(r=>{if(active)setData(r.data)}).catch(e=>{if(active)setError(e.response?.data?.message||'Unable to load teaching analytics')}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[]);
+ if(loading)return <div className="loading">Loading your teaching analytics…</div>;
+ if(error)return <><PageHead eyebrow="FACULTY ANALYTICS" title="Teaching analytics" desc="Review attendance across your assigned classes."/><p className="error" role="alert">{error}</p></>;
+ const totals=data?.totals||{};
+ return <><PageHead eyebrow="FACULTY ANALYTICS" title="Teaching analytics" desc="Monitor your teaching sessions, class attendance and recent activity."/>
+ <div className="stat-grid">
+  <div className="stat-card"><span>Attendance rate</span><strong>{totals.attendanceRate??0}%</strong><small>Across recorded student entries</small></div>
+  <div className="stat-card"><span>Sessions conducted</span><strong>{totals.sessionsConducted??0}</strong><small>Across assigned subjects</small></div>
+  <div className="stat-card"><span>Assigned subjects</span><strong>{totals.subjectsTracked??0}</strong><small>With or without recorded sessions</small></div>
+  <div className="stat-card"><span>Absent records</span><strong>{totals.absent??0}</strong><small>{totals.late??0} late arrivals</small></div>
+ </div>
+ <div className="panel"><div className="panel-head"><h3>Subject and class performance</h3><span className="pill">{data?.subjects?.length||0} assignments</span></div>
+  <div className="table-wrap"><table><thead><tr><th>Subject</th><th>Class</th><th>Sessions</th><th>Present</th><th>Absent</th><th>Late</th><th>Attendance</th><th>Last session</th></tr></thead><tbody>
+  {(data?.subjects||[]).map(x=><tr key={x.assignmentId}><td>{x.subjectName}</td><td>{x.className}</td><td>{x.sessionsConducted}</td><td>{x.present}</td><td>{x.absent}</td><td>{x.late}</td><td><b>{x.attendanceRate}%</b></td><td>{x.latestSessionDate||'—'}</td></tr>)}
+  {!(data?.subjects||[]).length&&<Empty col="8" text="No teaching assignments are available."/ >}
+  </tbody></table></div>
+ </div>
+ <div className="panel"><div className="panel-head"><h3>Recent sessions</h3><span className="pill">Latest 20</span></div>
+  <div className="table-wrap"><table><thead><tr><th>Date</th><th>Period</th><th>Subject</th><th>Class</th><th>Present</th><th>Absent</th><th>Late</th></tr></thead><tbody>
+  {(data?.recentSessions||[]).map(x=><tr key={x.sessionId}><td>{x.sessionDate}</td><td>{x.periodLabel}</td><td>{x.subjectName}</td><td>{x.className}</td><td>{x.present}</td><td>{x.absent}</td><td>{x.late}</td></tr>)}
+  {!(data?.recentSessions||[]).length&&<Empty col="7" text="No attendance sessions have been recorded yet."/ >}
+  </tbody></table></div>
+ </div>
+ </>;
+}
+
+
+
+function StudentLeaveRequests(){
+ const [data,setData]=useState({summary:{},requests:[]}),[form,setForm]=useState({start_date:'',end_date:'',leave_type:'SICK',reason:''}),[filter,setFilter]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
+ const load=()=>api.get('/student/leave-requests',{params:filter?{status:filter}:{}}).then(r=>setData(r.data));
+ useEffect(()=>{load().catch(e=>setError(e.response?.data?.message||'Unable to load leave requests'))},[filter]);
+ const change=e=>setForm(old=>({...old,[e.target.name]:e.target.value}));
+ const submit=async e=>{e.preventDefault();setBusy(true);setError('');setMessage('');try{await api.post('/student/leave-requests',form);setForm({start_date:'',end_date:'',leave_type:'SICK',reason:''});setMessage('Leave request submitted successfully.');await load()}catch(e){setError(e.response?.data?.message||'Unable to submit leave request')}finally{setBusy(false)}};
+ const cancel=async id=>{setBusy(true);setError('');try{await api.delete('/student/leave-requests/'+id);setMessage('Pending leave request cancelled.');await load()}catch(e){setError(e.response?.data?.message||'Unable to cancel request')}finally{setBusy(false)}};
+ const summary=data.summary||{};
+ return <><PageHead eyebrow="STUDENT SERVICES" title="Leave applications" desc="Apply for leave and follow the review status from your student portal."/>
+ <div className="stat-grid">{[['Total requests',summary.total||0],['Pending',summary.PENDING||0],['Approved',summary.APPROVED||0],['Requested days',summary.calendarDays||0]].map(([label,value])=><div className="stat-card" key={label}><span>{label}</span><strong>{value}</strong><small>Updated from your leave records</small></div>)}</div>
+ <div className="panel"><h3>New leave application</h3><p className="muted">Applications can cover up to 30 calendar days. Approved leave does not automatically change attendance records.</p>
+ <form className="form-grid" onSubmit={submit}>
+ <label>Leave type<select name="leave_type" value={form.leave_type} onChange={change}><option value="SICK">Sick leave</option><option value="PERSONAL">Personal</option><option value="FAMILY">Family</option><option value="OFFICIAL">Official</option><option value="OTHER">Other</option></select></label>
+ <label>Start date<input type="date" name="start_date" min={moneyDate()} required value={form.start_date} onChange={change}/></label>
+ <label>End date<input type="date" name="end_date" min={form.start_date||moneyDate()} required value={form.end_date} onChange={change}/></label>
+ <label className="full">Reason<textarea name="reason" rows="3" minLength="10" maxLength="1000" required value={form.reason} onChange={change} placeholder="Explain the reason for your leave."/></label>
+ <div className="full"><button className="primary" disabled={busy}>{busy?'Please wait…':'Submit leave application'}</button></div>
+ </form>{message&&<p className="success" role="status">{message}</p>}{error&&<p className="error" role="alert">{error}</p>}</div>
+ <div className="panel"><div className="panel-head"><h3>My leave history</h3><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="">All statuses</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option><option value="CANCELLED">Cancelled</option></select></div>
+ <div className="table-wrap"><table><thead><tr><th>Type</th><th>From</th><th>To</th><th>Working days</th><th>Reason</th><th>Status</th><th>Review note</th><th>Action</th></tr></thead><tbody>{data.requests.map(x=><tr key={x.id}><td>{x.leaveType}</td><td>{x.startDate}</td><td>{x.endDate}</td><td>{x.workingDays??'—'}</td><td>{x.reason}</td><td><Status value={x.status}/></td><td>{x.reviewerNote||'—'}</td><td>{x.status==='PENDING'?<button className="text-btn" disabled={busy} onClick={()=>cancel(x.id)}>Cancel</button>:'—'}</td></tr>)}{!data.requests.length&&<Empty col="8" text="No leave applications found."/ >}</tbody></table></div></div>
+ </>;
+}
+
+function StaffLeaveRequests(){
+ const [data,setData]=useState({summary:{},requests:[]}),[filter,setFilter]=useState('PENDING'),[search,setSearch]=useState(''),[notes,setNotes]=useState({}),[busy,setBusy]=useState(null),[error,setError]=useState(''),[message,setMessage]=useState('');
+ const load=()=>api.get('/staff/leave-requests',{params:{...(filter?{status:filter}:{}),...(search.trim()?{search:search.trim()}: {})}}).then(r=>setData(r.data));
+ useEffect(()=>{load().catch(e=>setError(e.response?.data?.message||'Unable to load leave applications'))},[filter]);
+ const review=async(id,decision)=>{setBusy(id);setError('');setMessage('');try{await api.patch('/staff/leave-requests/'+id,{decision,reviewer_note:notes[id]||''});setMessage('Leave request '+decision.toLowerCase()+'.');await load()}catch(e){setError(e.response?.data?.message||'Unable to review application')}finally{setBusy(null)}};
+ return <><PageHead eyebrow="STAFF SERVICES" title="Leave review" desc="Review applications from students in your assigned classes."/>
+ <div className="stat-grid">{[['Total requests',data.summary.total||0],['Pending',data.summary.PENDING||0],['Approved',data.summary.APPROVED||0],['Rejected',data.summary.REJECTED||0]].map(([label,value])=><div className="stat-card" key={label}><span>{label}</span><strong>{value}</strong><small>Current filtered results</small></div>)}</div>
+ <div className="panel"><div className="panel-head"><h3>Student leave applications</h3><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option><option value="CANCELLED">Cancelled</option><option value="">All</option></select></div>
+ <div className="search-row"><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Search student name or roll number"/><button className="secondary" onClick={()=>load()}>Search</button></div>
+ {message&&<p className="success" role="status">{message}</p>}{error&&<p className="error" role="alert">{error}</p>}
+ <div className="correction-list">{data.requests.map(x=><article className="correction-card" key={x.id}><div className="panel-head"><div><h3>{x.studentName} · {x.rollNumber}</h3><p className="muted">{x.className} · {x.leaveType} · {x.startDate} to {x.endDate}</p></div><Status value={x.status}/></div>
+ <p>{x.reason}</p><p className="muted">{x.workingDays??0} working days · Submitted {x.createdAt}</p>
+ {x.status==='PENDING'?<><label>Review note<textarea rows="2" maxLength="500" value={notes[x.id]||''} onChange={e=>setNotes(old=>({...old,[x.id]:e.target.value}))} placeholder="Required if rejecting."/></label><div className="review-actions"><button className="primary" disabled={busy===x.id} onClick={()=>review(x.id,'APPROVED')}>Approve leave</button><button className="secondary" disabled={busy===x.id||(notes[x.id]||'').trim().length<5} onClick={()=>review(x.id,'REJECTED')}>Reject</button></div></>:<p className="muted">Reviewer note: {x.reviewerNote||'No note supplied'}</p>}
+ </article>)}{!data.requests.length&&<Empty col="1" text="No leave applications match this filter."/ >}</div></div>
+ </>;
+}
+
+
+
+function InterventionPlans({user}){
+ const staff=user.role==='FACULTY'||user.role==='ADMIN';
+ const [risk,setRisk]=useState({students:[],total:0,threshold:75});
+ const [plans,setPlans]=useState({plans:[],summary:{}});
+ const [status,setStatus]=useState('ACTIVE');
+ const [form,setForm]=useState({student_id:'',subject_id:'',title:'Attendance recovery plan',reason:'Attendance is below the required academic threshold.',target_percentage:85,due_date:'',action_items:['Attend every scheduled class','Meet the faculty mentor weekly','Review missed topics'].join('\n')});
+ const [completed,setCompleted]=useState({});
+ const [notes,setNotes]=useState({});
+ const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
+ const loadPlans=()=>api.get('/interventions',{params:status?{status}:{}}).then(r=>setPlans(r.data));
+ const loadRisk=()=>staff?api.get('/interventions/at-risk').then(r=>setRisk(r.data)):Promise.resolve();
+ useEffect(()=>{Promise.all([loadPlans(),loadRisk()]).catch(e=>setError(e.response?.data?.message||'Unable to load intervention data'))},[status]);
+ const updateForm=e=>setForm(old=>({...old,[e.target.name]:e.target.value}));
+ const createPlan=async e=>{e.preventDefault();setBusy(true);setError('');setMessage('');try{
+   const action_items=form.action_items.split(/\r?\n/).map(title=>({title:title.trim()})).filter(x=>x.title);
+   await api.post('/interventions',{student_id:Number(form.student_id),subject_id:form.subject_id?Number(form.subject_id):null,title:form.title,reason:form.reason,target_percentage:Number(form.target_percentage),due_date:form.due_date,action_items});
+   setMessage('Attendance recovery plan created.');setForm(old=>({...old,student_id:'',subject_id:'',title:'Attendance recovery plan',due_date:''}));
+   await Promise.all([loadPlans(),loadRisk()]);
+  }catch(e){setError(e.response?.data?.message||'Unable to create plan')}finally{setBusy(false)}};
+ const saveProgress=async plan=>{setBusy(true);setError('');setMessage('');try{
+   const ids=(plan.actionItems||[]).filter(x=>completed[plan.id]?.[x.id]??x.completed).map(x=>x.id);
+   await api.patch('/interventions/'+plan.id+'/progress',{completed_item_ids:ids});
+   setMessage('Recovery checklist progress saved.');await loadPlans();
+  }catch(e){setError(e.response?.data?.message||'Unable to save progress')}finally{setBusy(false)}};
+ const changeStatus=async(id,next)=>{setBusy(true);setError('');try{
+   const faculty_note=notes[id]||'';
+   await api.patch('/interventions/'+id+'/status',{status:next,faculty_note});
+   setMessage('Plan status updated.');await loadPlans();
+  }catch(e){setError(e.response?.data?.message||'Unable to update plan')}finally{setBusy(false)}};
+ const toggleItem=(planId,itemId,checked)=>setCompleted(old=>({...old,[planId]:{...old[planId],[itemId]:checked}}));
+ const riskColor=level=>level==='CRITICAL'?'danger':level==='HIGH'?'warning':level==='MEDIUM'?'info':'success';
+ return <><PageHead eyebrow="STUDENT SUCCESS" title="Attendance recovery plans" desc="Identify attendance risks early, agree on practical improvement steps and track progress over time."/>
+ {message&&<p className="success" role="status">{message}</p>}{error&&<p className="error" role="alert">{error}</p>}
+ {staff&&<><div className="stat-grid">{[['At-risk subject records',risk.total||0],['Active plans',plans.summary.ACTIVE||0],['Completed plans',plans.summary.COMPLETED||0],['Overdue plans',plans.summary.overdue||0]].map(([label,value])=><div className="stat-card" key={label}><span>{label}</span><strong>{value}</strong><small>Based on recorded attendance and plans</small></div>)}</div>
+ <div className="panel"><div className="panel-head"><h3>Attendance risk watchlist</h3><span className="pill">{risk.total||0} records</span></div><p className="muted">Students below the attendance target are ranked by their recorded attendance risk. A missing attendance history is not treated as zero.</p>
+ <div className="table-wrap"><table><thead><tr><th>Student</th><th>Roll number</th><th>Student ID</th><th>Class</th><th>Subject</th><th>Attendance</th><th>Risk</th><th>Sessions to target</th></tr></thead><tbody>{(risk.students||[]).map(x=><tr key={x.studentId+'-'+x.subjectId}><td>{x.studentName}</td><td>{x.rollNumber}</td><td>{x.studentId}</td><td>{x.className}</td><td>{x.subjectName}</td><td>{x.percentage}% ({x.present}/{x.conducted})</td><td><Status value={x.level}/></td><td>{x.sessionsToTarget}</td></tr>)}{!risk.students?.length&&<Empty col="8" text="No students are currently below the 75% attendance threshold."/ >}</tbody></table></div></div>
+ <div className="panel"><h3>Create a recovery plan</h3><p className="muted">Select a student from the watchlist and add practical, measurable actions. Faculty can create plans only for assigned classes and subjects.</p>
+ <form className="form-grid" onSubmit={createPlan}>
+ <label>Student ID<input name="student_id" type="number" min="1" required value={form.student_id} onChange={updateForm}/></label>
+ <label>Subject ID (optional)<input name="subject_id" type="number" min="1" value={form.subject_id} onChange={updateForm} placeholder="Leave empty for overall attendance"/></label>
+ <label>Plan title<input name="title" minLength="5" maxLength="120" required value={form.title} onChange={updateForm}/></label>
+ <label>Target attendance (%)<input name="target_percentage" type="number" min="75" max="100" step="0.1" required value={form.target_percentage} onChange={updateForm}/></label>
+ <label>Review deadline<input name="due_date" type="date" min={moneyDate()} required value={form.due_date} onChange={updateForm}/></label>
+ <label className="full">Reason / attendance concern<textarea name="reason" rows="2" minLength="10" maxLength="1000" required value={form.reason} onChange={updateForm}/></label>
+ <label className="full">Action items (one per line, at least two)<textarea name="action_items" rows="4" maxLength="2000" required value={form.action_items} onChange={updateForm}/></label>
+ <div className="full"><button className="primary" disabled={busy}>{busy?'Saving…':'Create recovery plan'}</button></div>
+ </form></div></>}
+ <div className="panel"><div className="panel-head"><h3>{staff?'Recovery plan register':'My recovery plans'}</h3><select value={status} onChange={e=>setStatus(e.target.value)}><option value="ACTIVE">Active</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option><option value="">All plans</option></select></div>
+ <div className="intervention-list">{(plans.plans||[]).map(plan=><article className="intervention-card" key={plan.id}><div className="panel-head"><div><h3>{plan.title}</h3><p className="muted">{staff?plan.studentName+' · '+plan.rollNumber+' · '+plan.className:plan.subjectName}</p></div><Status value={plan.status}/></div>
+ <p>{plan.reason}</p><div className="intervention-metrics"><span>Current baseline <b>{plan.percentage??'—'}%</b></span><span>Target <b>{plan.targetPercentage}%</b></span><span>Due <b>{plan.dueDate}</b></span><span>Progress <b>{plan.progressPercentage}%</b></span></div>
+ <div className="progress-track"><span style={{width:Math.min(100,Math.max(0,plan.progressPercentage))+'%'}}/></div>
+ <div className="action-step-list">{(plan.actionItems||[]).map(item=><label className="intervention-action" key={item.id}><input type="checkbox" checked={completed[plan.id]?.[item.id]??item.completed} disabled={plan.status!=='ACTIVE'||busy} onChange={e=>toggleItem(plan.id,item.id,e.target.checked)}/><span className={(completed[plan.id]?.[item.id]??item.completed)?'completed':''}><b>{item.title}</b>{item.description&&<small>{item.description}</small>}{item.completedAt&&<small>Completed: {item.completedAt}</small>}</span></label>)}</div>
+ {plan.status==='ACTIVE'&&<div className="review-actions"><button className="primary" disabled={busy} onClick={()=>saveProgress(plan)}>Save checklist progress</button>{staff&&<button className="secondary" disabled={busy} onClick={()=>changeStatus(plan.id,'CANCELLED')}>Cancel plan</button>}</div>}
+ {staff&&plan.status==='ACTIVE'&&<div className="form-grid"><label className="full">Faculty outcome note<textarea rows="2" maxLength="500" value={notes[plan.id]||''} onChange={e=>setNotes(old=>({...old,[plan.id]:e.target.value}))} placeholder="Add a note before marking the plan completed."/></label><div className="full"><button className="secondary" disabled={busy||(notes[plan.id]||'').trim().length<5} onClick={()=>changeStatus(plan.id,'COMPLETED')}>Mark plan completed</button></div></div>}
+ <p className="muted">Created by {plan.createdByName||'Faculty'} · Updated {plan.updatedAt||'—'} {plan.facultyNote&&' · Faculty note: '+plan.facultyNote}</p>
+ </article>)}{!plans.plans?.length&&<Empty col="1" text="No recovery plans found for this status."/ >}</div></div></>;
+}
+
+function StudentCorrectionRequests(){
+ const [attendance,setAttendance]=useState([]),[requests,setRequests]=useState([]),[selected,setSelected]=useState(''),[requestedStatus,setRequestedStatus]=useState('PRESENT'),[reason,setReason]=useState(''),[filter,setFilter]=useState(''),[message,setMessage]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const load=async()=>{const [a,r]=await Promise.all([api.get('/student/attendance'),api.get('/student/correction-requests',{params:filter?{status:filter}:{}})]);setAttendance(a.data.filter(x=>x.status==='ABSENT'));setRequests(r.data)};
+ useEffect(()=>{load().catch(e=>setError(e.response?.data?.message||'Unable to load correction requests'))},[filter]);
+ const submit=async event=>{event.preventDefault();setBusy(true);setError('');setMessage('');try{await api.post('/student/correction-requests',{attendance_id:Number(selected),requested_status:requestedStatus,reason});setReason('');setSelected('');setMessage('Your request was sent to the faculty member for review.');await load()}catch(e){setError(e.response?.data?.message||'Unable to submit your request')}finally{setBusy(false)}};
+ return <><PageHead eyebrow="STUDENT SERVICES" title="Attendance corrections" desc="Request a review when an attendance record was marked absent incorrectly."/>
+ <div className="panel"><h3>Submit a correction request</h3><p className="muted">Only existing absent records can be submitted. Faculty will review your request before any attendance change is made.</p>
+ <form className="form-grid" onSubmit={submit}><label>Absent attendance record<select required value={selected} onChange={e=>setSelected(e.target.value)}><option value="">Choose a record</option>{attendance.map((x,i)=><option key={i} value={x.attendance_id||x.id}>{x.subject_name} · {x.session_date} · {x.period_label}</option>)}</select></label>
+ <label>Requested status<select value={requestedStatus} onChange={e=>setRequestedStatus(e.target.value)}><option value="PRESENT">Present</option><option value="LATE">Late</option></select></label>
+ <label className="full">Reason<textarea required minLength="10" maxLength="500" rows="3" value={reason} onChange={e=>setReason(e.target.value)} placeholder="Explain why this attendance entry should be reviewed."/></label>
+ <div className="full"><button className="primary" disabled={busy||!selected||reason.trim().length<10}>{busy?'Submitting…':'Submit for review'}</button></div></form>
+ {message&&<p className="success" role="status">{message}</p>}{error&&<p className="error" role="alert">{error}</p>}
+ </div>
+ <div className="panel"><div className="panel-head"><h3>My correction requests</h3><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="">All requests</option><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option></select></div>
+ <div className="table-wrap"><table><thead><tr><th>Subject</th><th>Date</th><th>Current</th><th>Requested</th><th>Reason</th><th>Status</th><th>Faculty note</th></tr></thead><tbody>{requests.map(x=><tr key={x.id}><td>{x.subjectName}</td><td>{x.sessionDate}</td><td>{x.currentStatus}</td><td>{x.requestedStatus}</td><td>{x.reason}</td><td><Status value={x.status}/></td><td>{x.reviewerNote||'—'}</td></tr>)}{!requests.length&&<Empty col="7" text="You have not submitted any correction requests."/ >}</tbody></table></div></div>
+ </>;
+}
+
+function FacultyCorrectionRequests(){
+ const [rows,setRows]=useState([]),[filter,setFilter]=useState('PENDING'),[notes,setNotes]=useState({}),[busy,setBusy]=useState(null),[error,setError]=useState(''),[message,setMessage]=useState('');
+ const load=()=>api.get('/faculty/correction-requests',{params:filter?{status:filter}:{}}).then(r=>setRows(r.data));
+ useEffect(()=>{load().catch(e=>setError(e.response?.data?.message||'Unable to load requests'))},[filter]);
+ const review=async(id,decision)=>{setBusy(id);setError('');setMessage('');try{await api.patch('/faculty/correction-requests/'+id,{decision,reviewer_note:notes[id]||''});setMessage('Request '+decision.toLowerCase()+'.');await load()}catch(e){setError(e.response?.data?.message||'Unable to review request')}finally{setBusy(null)}};
+ return <><PageHead eyebrow="FACULTY SERVICES" title="Attendance correction review" desc="Review student requests and update records only when the request is justified."/>
+ <div className="panel"><div className="panel-head"><h3>Student requests</h3><select value={filter} onChange={e=>setFilter(e.target.value)}><option value="PENDING">Pending</option><option value="APPROVED">Approved</option><option value="REJECTED">Rejected</option><option value="">All requests</option></select></div>
+ {message&&<p className="success" role="status">{message}</p>}{error&&<p className="error" role="alert">{error}</p>}
+ <div className="correction-list">{rows.map(x=><article className="correction-card" key={x.id}><div className="panel-head"><div><h3>{x.studentName} · {x.rollNumber}</h3><p className="muted">{x.subjectName} · {x.className||''} · {x.sessionDate} · {x.periodLabel}</p></div><Status value={x.status}/></div>
+ <p><b>Attendance:</b> {x.currentStatus} → {x.requestedStatus}</p><p><b>Student reason:</b> {x.reason}</p>
+ {x.status==='PENDING'?<><label>Review note<textarea rows="2" maxLength="500" value={notes[x.id]||''} onChange={e=>setNotes(old=>({...old,[x.id]:e.target.value}))} placeholder="Required when rejecting; optional when approving."/></label><div className="review-actions"><button className="primary" disabled={busy===x.id} onClick={()=>review(x.id,'APPROVED')}>Approve and update attendance</button><button className="secondary" disabled={busy===x.id||(notes[x.id]||'').trim().length<5} onClick={()=>review(x.id,'REJECTED')}>Reject request</button></div></>:<p className="muted">Faculty note: {x.reviewerNote||'No note supplied'}</p>}
+ </article>)}{!rows.length&&<Empty col="1" text="No correction requests match this filter."/ >}</div></div></>;
+}
+
+
+function StudentForecast(){
+ const [present,setPresent]=useState('5'),[absent,setAbsent]=useState('0');
+ const [data,setData]=useState(null),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const load=async(nextPresent=present,nextAbsent=absent)=>{
+  setBusy(true);setError('');
+  try{const r=await api.get('/student/forecast',{params:{plannedPresent:nextPresent,plannedAbsent:nextAbsent}});setData(r.data)}
+  catch(e){setError(e.response?.data?.message||'Unable to calculate the attendance forecast')}
+  finally{setBusy(false);setLoading(false)}
+ };
+ useEffect(()=>{load()},[]);
+ const submit=e=>{e.preventDefault();load(present,absent)};
+ const totals=data?.totals||{};
+ return <><PageHead eyebrow="STUDENT PLANNING" title="Attendance forecast" desc="Explore how future attendance choices could affect your subject-wise attendance. These are hypothetical estimates, not changes to your official records."/>
+ {error&&<p className="error" role="alert">{error}</p>}
+ <div className="panel"><h3>Try an attendance scenario</h3><p className="muted">Choose how many upcoming sessions you expect to attend or miss in each subject. The same scenario is applied separately to every subject with recorded attendance.</p>
+ <form className="form-grid forecast-form" onSubmit={submit}>
+  <label>Future sessions attended<input type="number" min="0" max="50" step="1" value={present} onChange={e=>setPresent(e.target.value)}/></label>
+  <label>Future sessions missed<input type="number" min="0" max="50" step="1" value={absent} onChange={e=>setAbsent(e.target.value)}/></label>
+  <div className="full"><button className="primary" disabled={busy}>{busy?'Calculating…':'Calculate forecast'}</button></div>
+ </form></div>
+ {loading?<div className="loading">Loading your attendance records…</div>:data&&<>
+ <div className="stat-grid">
+  <div className="stat-card"><span>Current attendance</span><strong>{totals.actualPercentage??0}%</strong><small>{totals.present??0} present of {totals.conducted??0} recorded sessions</small></div>
+  <div className="stat-card"><span>Projected attendance</span><strong>{totals.projectedPercentage??0}%</strong><small>{totals.projectedPresent??0} present of {totals.projectedConducted??0} projected sessions</small></div>
+  <div className="stat-card"><span>Change in attendance</span><strong>{((totals.projectedPercentage||0)-(totals.actualPercentage||0)>0?'+':'')+((totals.projectedPercentage||0)-(totals.actualPercentage||0)).toFixed(1)} pp</strong><small>Compared with current records</small></div>
+  <div className="stat-card"><span>Target</span><strong>{data.targetPercentage}%</strong><small>Institutional attendance threshold</small></div>
+ </div>
+ <div className="panel"><div className="panel-head"><h3>Subject-wise forecast</h3><span className="pill">{data.subjects.length} subjects</span></div>
+ <div className="table-wrap"><table><thead><tr><th>Subject</th><th>Current</th><th>Projected</th><th>Change</th><th>Sessions to target</th><th>Forecast</th></tr></thead><tbody>
+ {data.subjects.map(x=><tr key={x.subjectId}><td>{x.subjectName}</td><td>{x.actualPercentage}%</td><td><b>{x.projectedPercentage}%</b></td><td>{x.changePercentagePoints>0?'+':''}{x.changePercentagePoints} pp</td><td>{x.sessionsNeededForTarget}</td><td><Status value={x.status}/></td></tr>)}
+ {!data.subjects.length&&<Empty col="6" text="No attendance records are available for forecasting yet."/>}
+ </tbody></table></div></div>
+ <div className="panel"><h3>How to read this estimate</h3><ul className="forecast-notes"><li>Present and missed sessions are hypothetical and do not alter attendance history.</li><li>Each subject uses its own recorded attendance count and percentage.</li><li>Late arrivals are shown in current totals but are not counted as present in the attendance calculation.</li><li>Actual schedules, holidays and future attendance can change the result.</li></ul></div>
+ </>}
+ </>;
+}
+
+function StudentInsights(){
+ const [data,setData]=useState(null),[error,setError]=useState(''),[loading,setLoading]=useState(true);
+ useEffect(()=>{let active=true;api.get('/student/insights').then(r=>{if(active)setData(r.data)}).catch(e=>{if(active)setError(e.response?.data?.message||'Unable to load attendance insights')}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[]);
+ if(loading)return <div className="loading">Calculating your attendance insights…</div>;
+ if(error)return <><PageHead eyebrow="STUDENT ANALYTICS" title="Attendance insights" desc="Understand your attendance patterns and next steps."/><p className="error" role="alert">{error}</p></>;
+ const overall=data?.overall||{};
+ return <><PageHead eyebrow="STUDENT ANALYTICS" title="Attendance insights" desc="A clear view of your attendance health, monthly progress and subjects that need attention."/>
+ <div className="stat-grid">
+  <div className="stat-card"><span>Overall attendance</span><strong>{overall.percentage??0}%</strong><small>{overall.status?.replace('_',' ')||'No records yet'}</small></div>
+  <div className="stat-card"><span>Sessions attended</span><strong>{overall.present??0}</strong><small>Out of {overall.conducted??0} recorded sessions</small></div>
+  <div className="stat-card"><span>Absences</span><strong>{overall.absent??0}</strong><small>{overall.late??0} late arrivals recorded</small></div>
+  <div className="stat-card"><span>Attendance target</span><strong>{data?.targetPercentage??75}%</strong><small>Institutional planning threshold</small></div>
+ </div>
+ <div className="dashboard-grid">
+  <div className="panel chart-panel"><div className="panel-head"><div><h3>Monthly attendance trend</h3><p className="muted">Your recorded attendance over recent months</p></div><span className="pill">6 months</span></div>
+   <div className="chart"><ResponsiveContainer width="100%" height="100%"><AreaChart data={data?.monthlyTrend||[]}><CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#ecebe5"/><XAxis dataKey="month" tick={{fontSize:11}}/><YAxis domain={[0,100]} unit="%" tick={{fontSize:11}}/><Tooltip formatter={(value,name)=>[name==='percentage'?value+'%':value,name]}/><Area type="monotone" dataKey="percentage" stroke="#78936f" fill="#dfe8d9" strokeWidth={2.5}/></AreaChart></ResponsiveContainer></div>
+  </div>
+  <div className="panel"><h3>Attendance action plan</h3><p className="muted">The estimate assumes every future session is attended.</p>
+   {(data?.subjects||[]).filter(x=>x.sessionsNeededForTarget>0).slice(0,5).map(x=><div className="mini-stat" key={x.subjectId}><span>{x.subjectName}</span><b>{x.sessionsNeededForTarget} sessions</b></div>)}
+   {!(data?.subjects||[]).some(x=>x.sessionsNeededForTarget>0)&&<p className="success">All recorded subjects meet the attendance target.</p>}
+  </div>
+ </div>
+ <div className="panel"><div className="panel-head"><h3>Subject attendance health</h3><span className="pill">{data?.subjects?.length||0} subjects</span></div>
+  <div className="table-wrap"><table><thead><tr><th>Subject</th><th>Attendance</th><th>Present</th><th>Absent</th><th>Late</th><th>Health</th><th>Absence streak</th></tr></thead><tbody>
+  {(data?.subjects||[]).map(x=><tr key={x.subjectId}><td>{x.subjectName}</td><td><b>{x.percentage}%</b></td><td>{x.present}</td><td>{x.absent}</td><td>{x.late}</td><td><Status value={x.status}/></td><td>{x.absenceStreak}</td></tr>)}
+  {!(data?.subjects||[]).length&&<Empty col="7" text="No attendance records are available yet."/ >}
+  </tbody></table></div>
+ </div>
+ <div className="panel"><h3>Early warnings</h3>{(data?.alerts||[]).length?<ul className="insight-alerts">{data.alerts.map((x,i)=><li key={x.subjectId+'-'+i}><b>{x.subjectName}</b><span>{x.message}</span></li>)}</ul>:<p className="success">No attendance warnings at the moment. Keep it up.</p>}</div>
+ </>;
+}
+
 function Status({value}){return <span className={`status ${value?.toLowerCase()}`}>{value}</span>}
 function Empty({col,text}){return <tr><td colSpan={col} className="empty">{text}</td></tr>}
 function ResourcePage({title,endpoint,kind}){const[rows,setRows]=useState([]),[deps,setDeps]=useState([]),[classes,setClasses]=useState([]),[form,setForm]=useState({}),[error,setError]=useState(''),[success,setSuccess]=useState(''),[search,setSearch]=useState('');

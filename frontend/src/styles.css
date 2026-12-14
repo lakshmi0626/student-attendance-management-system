@@ -7,3 +7,89 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 button:disabled{opacity:.6;cursor:not-allowed}
 tbody tr:hover{background:#fafaf7}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+
+/* Student attendance insights */
+.status.critical,.status.at_risk{background:#fff1e9;color:#9a4b22;border:1px solid #f1d1bd}
+.status.on_track{background:#edf5e9;color:#42633d;border:1px solid #d5e5ce}
+.insight-alerts{display:grid;gap:12px;padding-left:20px;margin:14px 0}
+.insight-alerts li{padding:12px 14px;border:1px solid #eee9df;border-radius:10px;background:#fffdf9}
+.insight-alerts li b,.insight-alerts li span{display:block}
+.insight-alerts li span{margin-top:4px;color:#68685f;font-size:13px;line-height:1.5}
+
+
+/* Attendance correction request and review workflow */
+.correction-list{display:grid;gap:14px}
+.correction-card{border:1px solid #ece9e1;border-radius:12px;padding:18px;background:#fffdf9}
+.correction-card h3{margin:0 0 5px}
+.correction-card p{line-height:1.55}
+.correction-card label,.form-grid label{display:grid;gap:7px;font-size:13px;font-weight:600;color:#55564f}
+.correction-card textarea,.form-grid textarea,.form-grid select{width:100%;border:1px solid #deded5;border-radius:8px;padding:10px 12px;font:inherit;background:#fff;color:#292a25}
+.review-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.review-actions button:disabled{opacity:.55;cursor:not-allowed}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+.form-grid .full{grid-column:1/-1}
+@media(max-width:680px){.form-grid{grid-template-columns:1fr}.form-grid .full{grid-column:auto}.review-actions button{width:100%}.correction-card{padding:14px}}
+
+
+/* Student leave applications and staff review */
+.search-row{display:flex;gap:10px;margin:14px 0 18px}
+.search-row input{flex:1;min-width:0;border:1px solid #deded5;border-radius:8px;padding:10px 12px;background:#fff}
+.leave-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+.leave-summary-card{border:1px solid #eae9e3;background:#fff;border-radius:12px;padding:16px}
+.leave-summary-card span{display:block;color:#83867c;font-size:12px}
+.leave-summary-card strong{display:block;font:800 24px Manrope;margin-top:8px}
+.leave-type{display:inline-flex;padding:5px 9px;border-radius:16px;background:#f2f3ed;color:#68765f;font-size:10px;font-weight:700}
+.leave-date-range{display:flex;align-items:center;gap:8px;color:#60645a;font-size:12px}
+.leave-review-note{font-size:12px;color:#777b71;line-height:1.55}
+@media(max-width:800px){.leave-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.search-row{flex-direction:column}}
+@media(max-width:480px){.leave-summary{grid-template-columns:1fr 1fr}.leave-summary-card{padding:12px}}
+
+
+/* Attendance intervention and recovery plan workspace */
+.intervention-list{display:grid;gap:15px}
+.intervention-card{border:1px solid #e8e7df;border-radius:13px;padding:19px;background:#fffdf9}
+.intervention-card h3{margin:0 0 5px}
+.intervention-card>p{line-height:1.6;color:#565950}
+.intervention-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+.intervention-metrics span{display:flex;flex-direction:column;gap:5px;color:#777b70;font-size:12px}
+.intervention-metrics b{color:#292b25;font-size:15px}
+.progress-track{height:9px;border-radius:10px;background:#efeee8;overflow:hidden;margin:12px 0 16px}
+.progress-track span{display:block;height:100%;border-radius:10px;background:#78866b;transition:width .2s ease}
+.action-step-list{padding-left:20px;color:#5f6259;font-size:13px;line-height:1.8}
+.action-step-list li::marker{color:#89947d}
+.intervention-card .form-grid{margin:16px 0}
+.intervention-card .form-grid label{min-width:0}
+.intervention-card .form-grid input,.intervention-card .form-grid textarea{width:100%;min-width:0;border:1px solid #deded5;border-radius:8px;padding:10px;background:#fff;font:inherit}
+.intervention-card .review-actions{margin:12px 0}
+@media(max-width:760px){.intervention-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.intervention-card{padding:14px}}
+
+
+/* Student attendance risk and recovery plan presentation */
+.intervention-list{display:grid;gap:15px}
+.intervention-card{border:1px solid #e8e7df;border-radius:13px;padding:19px;background:#fffdf9}
+.intervention-card h3{margin:0 0 5px}
+.intervention-card>p{line-height:1.6;color:#565950}
+.intervention-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+.intervention-metrics span{display:flex;flex-direction:column;gap:5px;color:#777b70;font-size:12px}
+.intervention-metrics b{color:#292b25;font-size:15px}
+.progress-track{height:9px;border-radius:10px;background:#efeee8;overflow:hidden;margin:12px 0 16px}
+.progress-track span{display:block;height:100%;border-radius:10px;background:#78866b;transition:width .2s ease}
+.action-step-list{display:grid;gap:10px;margin:16px 0}
+.intervention-action{display:flex;align-items:flex-start;gap:10px;padding:11px;border:1px solid #ecebe5;border-radius:9px;background:#fff}
+.intervention-action input{width:16px;height:16px;margin-top:3px;accent-color:#718267}
+.intervention-action span{display:grid;gap:4px;font-size:13px;color:#44473f}
+.intervention-action span.completed b{text-decoration:line-through;color:#777b71}
+.intervention-action small{font-size:11px;color:#85887e;line-height:1.5}
+.intervention-card .form-grid{margin:16px 0}
+.intervention-card .form-grid label{min-width:0}
+.intervention-card .form-grid textarea{width:100%;min-width:0;border:1px solid #deded5;border-radius:8px;padding:10px;background:#fff;font:inherit}
+@media(max-width:760px){.intervention-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.intervention-card{padding:14px}}
+
+
+/* Student attendance scenario planner */
+.forecast-form{align-items:end;max-width:760px}
+.forecast-form label{display:grid;gap:7px;font-size:13px;font-weight:600;color:#53574d}
+.forecast-form input{width:100%;border:1px solid #deded5;border-radius:8px;padding:11px;background:#fff;color:#292b25;font:inherit}
+.forecast-notes{padding-left:20px;display:grid;gap:10px;color:#62665c;font-size:13px;line-height:1.6}
+@media(max-width:620px){.forecast-form{grid-template-columns:1fr}.forecast-form .full{grid-column:auto}}
