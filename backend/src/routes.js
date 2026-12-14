@@ -848,8 +848,7 @@ const interventionSelect = `
  JOIN users student_user ON student_user.id=st.user_id
  JOIN classes c ON c.id=st.class_id
  LEFT JOIN subjects sub ON sub.id=ip.subject_id
- JOIN faculty creator_profile ON creator_profile.id=ip.created_by
- JOIN users creator ON creator.id=creator_profile.user_id
+ JOIN users creator ON creator.id=ip.created_by
 `;
 
 function interventionAccess(user, studentAlias = 'st') {
@@ -941,7 +940,7 @@ router.post('/interventions',auth,allow('FACULTY','ADMIN'),asyncHandler(async(re
    `INSERT INTO attendance_intervention_plans
     (student_id,subject_id,created_by,title,reason,target_percentage,due_date,action_items)
     VALUES (?,?,?,?,?,?,?,?)`,
-   [plan.studentId,plan.subjectId,(await conn.query('SELECT id FROM faculty WHERE user_id=?',[req.user.id]))[0][0]?.id,plan.title,plan.reason,plan.targetPercentage,plan.dueDate,JSON.stringify(plan.actionItems)]
+   [plan.studentId,plan.subjectId,req.user.id,plan.title,plan.reason,plan.targetPercentage,plan.dueDate,JSON.stringify(plan.actionItems)]
   );
   await conn.commit();
   res.status(201).json({id:created.insertId,status:'ACTIVE',message:'Attendance recovery plan created.'});
