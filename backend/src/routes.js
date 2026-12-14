@@ -579,4 +579,251 @@ router.patch('/faculty/correction-requests/:id', auth, allow('FACULTY'), asyncHa
   }
 }));
 
+
+const {
+  normalizeLeaveApplication,
+  normalizeLeaveReview,
+  normalizeLeaveFilter,
+  findOverlappingLeave,
+  buildLeaveSummary,
+  summarizeLeaveRequests,
+  buildMonthlyLeaveCalendar,
+  countWorkingDays
+} = require('./leave-management');
+
+const leaveSelect = `
+  SELECT lr.id, lr.student_id, u.name student_name, st.roll_number,
+         c.year_level, c.section, lr.leave_type, lr.start_date, lr.end_date,
+         lr.working_days, lr.reason, lr.status, reviewer.name reviewer_name,
+         lr.reviewer_note, lr.reviewed_at, lr.created_at, lr.updated_at
+  FROM student_leave_requests lr
+  JOIN students st ON st.id=lr.student_id
+  JOIN users u ON u.id=st.user_id
+  JOIN classes c ON c.id=st.class_id
+  LEFT JOIN users reviewer ON reviewer.id=lr.reviewed_by
+`;
+
+function validateLeaveMonth(value) {
+  return value === undefined || value === '' || /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+}
+
+router.get('/student/leave-requests', auth, allow('STUDENT'), asyncHandler(async (req, res) => {
+  const filter = normalizeLeaveFilter(req.query.status);
+  if (filter.error) return res.status(400).json({ message: filter.error });
+  if (!validateLeaveMonth(req.query.month)) {
+    return res.status(400).json({ message: 'Month must use YYYY-MM format.' });
+  }
+  const params = [req.user.id];
+  let conditions = '';
+  if (filter.value) {
+    conditions += ' AND lr.status=?';
+    params.push(filter.value);
+  }
+  if (req.query.month) {
+    conditions += " AND DATE_FORMAT(lr.start_date,'%Y-%m')<=? AND DATE_FORMAT(lr.end_date,'%Y-%m')>=?";
+    params.push(req.query.month, req.query.month);
+  }
+  const [rows] = await db.query(
+    leaveSelect + ` WHERE st.user_id=?${conditions} ORDER BY lr.created_at DESC,lr.id DESC LIMIT 200`,
+    params
+  );
+  res.json({ summary: summarizeLeaveRequests(rows), requests: rows.map(buildLeaveSummary) });
+}));
+
+router.post('/student/leave-requests', auth, allow('STUDENT'), asyncHandler(async (req, res) => {
+  const parsed = normalizeLeaveApplication(req.body);
+  if (parsed.error) return res.status(400).json({ message: parsed.error });
+  const { startDate, endDate, leaveType, reason } = parsed.value;
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [students] = await conn.query(
+      'SELECT id FROM students WHERE user_id=? FOR UPDATE',
+      [req.user.id]
+    );
+    if (!students[0]) {
+      await conn.rollback();
+      return res.status(404).json({ message: 'Student profile not found.' });
+    }
+    const [existing] = await conn.query(
+      `SELECT id,status,start_date,end_date
+       FROM student_leave_requests
+       WHERE student_id=? AND status IN ('PENDING','APPROVED')
+       FOR UPDATE`,
+      [students[0].id]
+    );
+    const overlap = findOverlappingLeave(existing, startDate, endDate);
+    if (overlap) {
+      await conn.rollback();
+      return res.status(409).json({
+        message: 'This date range overlaps an existing pending or approved leave request.',
+        conflictingRequestId: Number(overlap.id)
+      });
+    }
+    const workingDays = countWorkingDays(startDate, endDate);
+    const [created] = await conn.query(
+      `INSERT INTO student_leave_requests
+       (student_id,leave_type,start_date,end_date,working_days,reason)
+       VALUES (?,?,?,?,?,?)`,
+      [students[0].id, leaveType, startDate, endDate, workingDays, reason]
+    );
+    await conn.commit();
+    res.status(201).json({
+      id: created.insertId,
+      leaveType,
+      startDate,
+      endDate,
+      workingDays,
+      status: 'PENDING',
+      message: 'Leave request submitted for review.'
+    });
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+}));
+
+router.delete('/student/leave-requests/:id', auth, allow('STUDENT'), asyncHandler(async (req, res) => {
+  const requestId = Number(req.params.id);
+  if (!Number.isSafeInteger(requestId) || requestId <= 0) {
+    return res.status(400).json({ message: 'Choose a valid leave request.' });
+  }
+  const [result] = await db.query(
+    `UPDATE student_leave_requests lr
+     JOIN students st ON st.id=lr.student_id
+     SET lr.status='CANCELLED'
+     WHERE lr.id=? AND st.user_id=? AND lr.status='PENDING'`,
+    [requestId, req.user.id]
+  );
+  if (!result.affectedRows) {
+    return res.status(404).json({ message: 'Pending leave request not found.' });
+  }
+  res.json({ id: requestId, status: 'CANCELLED', message: 'Leave request cancelled.' });
+}));
+
+router.get('/staff/leave-requests', auth, allow('FACULTY','ADMIN'), asyncHandler(async (req, res) => {
+  const filter = normalizeLeaveFilter(req.query.status);
+  if (filter.error) return res.status(400).json({ message: filter.error });
+  if (!validateLeaveMonth(req.query.month)) {
+    return res.status(400).json({ message: 'Month must use YYYY-MM format.' });
+  }
+  const params = [];
+  let conditions = ' WHERE 1=1';
+  if (filter.value) {
+    conditions += ' AND lr.status=?';
+    params.push(filter.value);
+  }
+  if (req.query.month) {
+    conditions += " AND lr.start_date<=LAST_DAY(CONCAT(?,'-01')) AND lr.end_date>=CONCAT(?,'-01')";
+    params.push(req.query.month, req.query.month);
+  }
+  if (req.query.search) {
+    const search = String(req.query.search).trim().slice(0, 80);
+    if (search) {
+      conditions += ' AND (u.name LIKE ? OR st.roll_number LIKE ?)';
+      params.push(`%${search}%`, `%${search}%`);
+    }
+  }
+  if (req.user.role === 'FACULTY') {
+    conditions += ` AND EXISTS (
+      SELECT 1 FROM faculty f
+      JOIN faculty_assignments fa ON fa.faculty_id=f.id
+      WHERE f.user_id=? AND fa.class_id=st.class_id
+    )`;
+    params.push(req.user.id);
+  }
+  const [rows] = await db.query(
+    leaveSelect + conditions + `
+      ORDER BY CASE lr.status WHEN 'PENDING' THEN 0 ELSE 1 END,
+               lr.start_date ASC,lr.created_at DESC
+      LIMIT 300
+    `,
+    params
+  );
+  res.json({ summary: summarizeLeaveRequests(rows), requests: rows.map(buildLeaveSummary) });
+}));
+
+router.patch('/staff/leave-requests/:id', auth, allow('FACULTY','ADMIN'), asyncHandler(async (req, res) => {
+  const requestId = Number(req.params.id);
+  if (!Number.isSafeInteger(requestId) || requestId <= 0) {
+    return res.status(400).json({ message: 'Choose a valid leave request.' });
+  }
+  const parsed = normalizeLeaveReview(req.body);
+  if (parsed.error) return res.status(400).json({ message: parsed.error });
+  const { decision, reviewerNote } = parsed.value;
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    let scope = '';
+    const params = [requestId];
+    if (req.user.role === 'FACULTY') {
+      scope = ` AND EXISTS (
+        SELECT 1 FROM faculty f
+        JOIN faculty_assignments fa ON fa.faculty_id=f.id
+        JOIN students st ON st.class_id=fa.class_id
+        WHERE f.user_id=? AND st.id=lr.student_id
+      )`;
+      params.push(req.user.id);
+    }
+    const [requests] = await conn.query(
+      `SELECT lr.id,lr.status
+       FROM student_leave_requests lr
+       WHERE lr.id=?${scope}
+       FOR UPDATE`,
+      params
+    );
+    if (!requests[0]) {
+      await conn.rollback();
+      return res.status(404).json({ message: 'Leave request not found in your review scope.' });
+    }
+    if (requests[0].status !== 'PENDING') {
+      await conn.rollback();
+      return res.status(409).json({ message: 'This leave request has already been reviewed or cancelled.' });
+    }
+    await conn.query(
+      `UPDATE student_leave_requests
+       SET status=?,reviewed_by=?,reviewer_note=?,reviewed_at=CURRENT_TIMESTAMP
+       WHERE id=? AND status='PENDING'`,
+      [decision, req.user.id, reviewerNote, requestId]
+    );
+    await conn.commit();
+    res.json({ id: requestId, status: decision, message: `Leave request ${decision.toLowerCase()}.` });
+  } catch (error) {
+    await conn.rollback();
+    throw error;
+  } finally {
+    conn.release();
+  }
+}));
+
+router.get('/staff/leave-calendar', auth, allow('FACULTY','ADMIN'), asyncHandler(async (req, res) => {
+  const month = req.query.month;
+  if (!validateLeaveMonth(month) || !month) {
+    return res.status(400).json({ message: 'Provide a valid month in YYYY-MM format.' });
+  }
+  const params = [month, month];
+  let scope = '';
+  if (req.user.role === 'FACULTY') {
+    scope = ` AND EXISTS (
+      SELECT 1 FROM faculty f
+      JOIN faculty_assignments fa ON fa.faculty_id=f.id
+      WHERE f.user_id=? AND fa.class_id=st.class_id
+    )`;
+    params.push(req.user.id);
+  }
+  const [rows] = await db.query(
+    leaveSelect + `
+      WHERE lr.status='APPROVED'
+        AND lr.start_date<=LAST_DAY(CONCAT(?,'-01'))
+        AND lr.end_date>=CONCAT(?,'-01')${scope}
+      ORDER BY lr.start_date,u.name
+      LIMIT 500
+    `,
+    params
+  );
+  res.json({ month, entries: buildMonthlyLeaveCalendar(rows, month) });
+}));
+
 module.exports = router;
