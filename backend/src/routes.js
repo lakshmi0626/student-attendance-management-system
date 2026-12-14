@@ -1050,7 +1050,7 @@ router.patch('/interventions/:id/status', auth, allow('FACULTY','ADMIN'), asyncH
     JOIN students st ON st.id=ip.student_id
     SET ip.status=?,ip.updated_at=CURRENT_TIMESTAMP
     WHERE ip.id=? AND ip.status IN ('ACTIVE','PAUSED')${scoped.sql}`,
-   [parsed.value,...scoped.params.slice(1)]
+   [parsed.value,id,...scoped.params.slice(1)]
  );
  if (!result.affectedRows) return res.status(404).json({message:'Editable plan not found in your access scope.'});
  res.json({id,status:parsed.value,message:'Plan status updated.'});
