@@ -124,3 +124,63 @@ test('does not classify a forecast as on track when projected rate remains below
   assert.equal(result.subjects[0].status, 'BELOW_TARGET');
   assert.ok(result.subjects[0].sessionsNeededForTarget > 0);
 });
+
+
+test('keeps the projected attendance rate at the target when future presents reach the exact boundary', () => {
+  const row = projectSubject({ subject_id: 1, subject_name: 'Networks', conducted: 4, present: 2 }, 4, 0);
+  assert.equal(row.projectedPercentage, 75);
+  assert.equal(row.status, 'ON_TRACK');
+});
+
+test('a future absence reduces the projected percentage without changing historical counts', () => {
+  const source = { subject_id: 3, subject_name: 'Operating Systems', conducted: 8, present: 7, absent: 1, late: 0 };
+  const row = projectSubject(source, 0, 2);
+  assert.equal(row.actualPercentage, 87.5);
+  assert.equal(row.projectedPercentage, 70);
+  assert.equal(source.conducted, 8);
+  assert.equal(source.present, 7);
+});
+
+test('reports a zero percentage-point change when no future sessions are planned', () => {
+  const result = buildAttendanceForecast(subjects, 0, 0);
+  assert.equal(result.totals.actualPercentage, result.totals.projectedPercentage);
+  assert.equal(result.subjects[0].changePercentagePoints, 0);
+});
+
+test('preserves late-arrival counts separately from present attendance', () => {
+  const result = buildAttendanceForecast([
+    { subject_id: 2, subject_name: 'Algorithms', conducted: 10, present: 6, absent: 2, late: 2 }
+  ], 2, 0);
+  assert.equal(result.subjects[0].late, 2);
+  assert.equal(result.subjects[0].actualPercentage, 60);
+  assert.equal(result.subjects[0].projectedPercentage, 66.7);
+});
+
+test('supports the maximum permitted hypothetical session count', () => {
+  const result = buildAttendanceForecast(subjects, 50, 50);
+  assert.equal(result.scenario.plannedPresent, 50);
+  assert.equal(result.scenario.plannedAbsent, 50);
+});
+
+test('does not report a positive improvement when more absences are planned', () => {
+  const result = buildAttendanceForecast([
+    { subject_id: 1, subject_name: 'Mathematics', conducted: 10, present: 8, absent: 2, late: 0 }
+  ], 0, 3);
+  assert.ok(result.subjects[0].changePercentagePoints < 0);
+  assert.equal(result.subjects[0].status, 'BELOW_TARGET');
+});
+
+test('keeps overall projections weighted by actual session counts', () => {
+  const result = buildAttendanceForecast([
+    { subject_id: 1, subject_name: 'Small class', conducted: 2, present: 2 },
+    { subject_id: 2, subject_name: 'Large class', conducted: 18, present: 9 }
+  ], 0, 0);
+  assert.equal(result.totals.actualPercentage, 55);
+  assert.notEqual(result.totals.actualPercentage, 75);
+});
+
+test('returns stable output for repeated identical scenarios', () => {
+  const first = buildAttendanceForecast(subjects, 3, 2);
+  const second = buildAttendanceForecast(subjects, 3, 2);
+  assert.deepEqual(first, second);
+});
