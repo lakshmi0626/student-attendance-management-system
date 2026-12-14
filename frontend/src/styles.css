@@ -16,3 +16,17 @@ tbody tr:hover{background:#fafaf7}
 .insight-alerts li{padding:12px 14px;border:1px solid #eee9df;border-radius:10px;background:#fffdf9}
 .insight-alerts li b,.insight-alerts li span{display:block}
 .insight-alerts li span{margin-top:4px;color:#68685f;font-size:13px;line-height:1.5}
+
+
+/* Attendance correction request and review workflow */
+.correction-list{display:grid;gap:14px}
+.correction-card{border:1px solid #ece9e1;border-radius:12px;padding:18px;background:#fffdf9}
+.correction-card h3{margin:0 0 5px}
+.correction-card p{line-height:1.55}
+.correction-card label,.form-grid label{display:grid;gap:7px;font-size:13px;font-weight:600;color:#55564f}
+.correction-card textarea,.form-grid textarea,.form-grid select{width:100%;border:1px solid #deded5;border-radius:8px;padding:10px 12px;font:inherit;background:#fff;color:#292a25}
+.review-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.review-actions button:disabled{opacity:.55;cursor:not-allowed}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+.form-grid .full{grid-column:1/-1}
+@media(max-width:680px){.form-grid{grid-template-columns:1fr}.form-grid .full{grid-column:auto}.review-actions button{width:100%}.correction-card{padding:14px}}
