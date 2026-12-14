@@ -97,50 +97,62 @@ function StaffLeaveRequests(){
 }
 
 
+
 function InterventionPlans({user}){
  const staff=user.role==='FACULTY'||user.role==='ADMIN';
  const [risk,setRisk]=useState({students:[],total:0,threshold:75});
  const [plans,setPlans]=useState({plans:[],summary:{}});
  const [status,setStatus]=useState('ACTIVE');
- const [form,setForm]=useState({studentId:'',title:'Attendance recovery plan',description:'',targetPercentage:85,baselinePercentage:'',dueDate:'',actionSteps:'Attend every scheduled class\\nMeet the faculty mentor weekly\\nReview missed topics'});
- const [progress,setProgress]=useState({});
+ const [form,setForm]=useState({student_id:'',subject_id:'',title:'Attendance recovery plan',reason:'Attendance is below the required academic threshold.',target_percentage:85,due_date:'',action_items:'Attend every scheduled class\\nMeet the faculty mentor weekly\\nReview missed topics'});
+ const [completed,setCompleted]=useState({});
+ const [notes,setNotes]=useState({});
  const [busy,setBusy]=useState(false),[error,setError]=useState(''),[message,setMessage]=useState('');
  const loadPlans=()=>api.get('/interventions',{params:status?{status}:{}}).then(r=>setPlans(r.data));
  const loadRisk=()=>staff?api.get('/interventions/at-risk').then(r=>setRisk(r.data)):Promise.resolve();
  useEffect(()=>{Promise.all([loadPlans(),loadRisk()]).catch(e=>setError(e.response?.data?.message||'Unable to load intervention data'))},[status]);
  const updateForm=e=>setForm(old=>({...old,[e.target.name]:e.target.value}));
  const createPlan=async e=>{e.preventDefault();setBusy(true);setError('');setMessage('');try{
-   const payload={...form,studentId:Number(form.studentId),targetPercentage:Number(form.targetPercentage),baselinePercentage:Number(form.baselinePercentage),actionSteps:form.actionSteps.split('\\n').map(x=>x.trim()).filter(Boolean)};
-   await api.post('/interventions',payload);
-   setMessage('Attendance recovery plan created.');setForm(old=>({...old,studentId:'',title:'Attendance recovery plan',description:'',baselinePercentage:'',dueDate:''}));
+   const action_items=form.action_items.split('\\n').map(title=>({title:title.trim()})).filter(x=>x.title);
+   await api.post('/interventions',{student_id:Number(form.student_id),subject_id:form.subject_id?Number(form.subject_id):null,title:form.title,reason:form.reason,target_percentage:Number(form.target_percentage),due_date:form.due_date,action_items});
+   setMessage('Attendance recovery plan created.');setForm(old=>({...old,student_id:'',subject_id:'',title:'Attendance recovery plan',due_date:''}));
    await Promise.all([loadPlans(),loadRisk()]);
   }catch(e){setError(e.response?.data?.message||'Unable to create plan')}finally{setBusy(false)}};
- const saveProgress=async id=>{setBusy(true);setError('');setMessage('');try{const value=progress[id]||{};await api.patch('/interventions/'+id+'/progress',{progress_percentage:Number(value.percentage),progress_note:value.note||''});setMessage('Recovery progress saved.');await loadPlans()}catch(e){setError(e.response?.data?.message||'Unable to save progress')}finally{setBusy(false)}};
- const changeStatus=async(id,next)=>{setBusy(true);setError('');try{await api.patch('/interventions/'+id+'/status',{status:next});setMessage('Plan status updated.');await loadPlans()}catch(e){setError(e.response?.data?.message||'Unable to update plan')}finally{setBusy(false)}};
- const updateProgress=(id,key,value)=>setProgress(old=>({...old,[id]:{...old[id],[key]:value}}));
+ const saveProgress=async plan=>{setBusy(true);setError('');setMessage('');try{
+   const ids=(plan.actionItems||[]).filter(x=>completed[plan.id]?.[x.id]??x.completed).map(x=>x.id);
+   await api.patch('/interventions/'+plan.id+'/progress',{completed_item_ids:ids});
+   setMessage('Recovery checklist progress saved.');await loadPlans();
+  }catch(e){setError(e.response?.data?.message||'Unable to save progress')}finally{setBusy(false)}};
+ const changeStatus=async(id,next)=>{setBusy(true);setError('');try{
+   const faculty_note=notes[id]||'';
+   await api.patch('/interventions/'+id+'/status',{status:next,faculty_note});
+   setMessage('Plan status updated.');await loadPlans();
+  }catch(e){setError(e.response?.data?.message||'Unable to update plan')}finally{setBusy(false)}};
+ const toggleItem=(planId,itemId,checked)=>setCompleted(old=>({...old,[planId]:{...old[planId],[itemId]:checked}}));
+ const riskColor=level=>level==='CRITICAL'?'danger':level==='HIGH'?'warning':level==='MEDIUM'?'info':'success';
  return <><PageHead eyebrow="STUDENT SUCCESS" title="Attendance recovery plans" desc="Identify attendance risks early, agree on practical improvement steps and track progress over time."/>
  {message&&<p className="success" role="status">{message}</p>}{error&&<p className="error" role="alert">{error}</p>}
- {staff&&<><div className="stat-grid">{[['Students at risk',risk.total||0],['Active plans',plans.summary.ACTIVE||0],['Completed plans',plans.summary.COMPLETED||0],['Paused plans',plans.summary.PAUSED||0]].map(([label,value])=><div className="stat-card" key={label}><span>{label}</span><strong>{value}</strong><small>Based on recorded attendance and plans</small></div>)}</div>
- <div className="panel"><div className="panel-head"><h3>Attendance risk watchlist</h3><span className="pill">{risk.total||0} subject records</span></div><p className="muted">Students are listed when their recorded subject attendance is below 75%. Review the context before creating a plan.</p>
- <div className="table-wrap"><table><thead><tr><th>Student</th><th>Roll number</th><th>Class</th><th>Subject</th><th>Attendance</th><th>Risk</th></tr></thead><tbody>{(risk.students||[]).map((x,i)=><tr key={x.studentId+'-'+x.subjectId}><td>{x.studentName}</td><td>{x.rollNumber}</td><td>{x.className}</td><td>{x.subjectName}</td><td>{x.attendancePercentage}% ({x.present}/{x.conducted})</td><td><Status value={x.riskLevel}/></td></tr>)}{!risk.students?.length&&<Empty col="6" text="No students are currently below the 75% attendance threshold."/ >}</tbody></table></div></div>
- <div className="panel"><h3>Create a recovery plan</h3><p className="muted">Use the student ID shown in the watchlist's student record or the admin student register.</p>
+ {staff&&<><div className="stat-grid">{[['At-risk subject records',risk.total||0],['Active plans',plans.summary.ACTIVE||0],['Completed plans',plans.summary.COMPLETED||0],['Overdue plans',plans.summary.overdue||0]].map(([label,value])=><div className="stat-card" key={label}><span>{label}</span><strong>{value}</strong><small>Based on recorded attendance and plans</small></div>)}</div>
+ <div className="panel"><div className="panel-head"><h3>Attendance risk watchlist</h3><span className="pill">{risk.total||0} records</span></div><p className="muted">Students below the attendance target are ranked by their recorded attendance risk. A missing attendance history is not treated as zero.</p>
+ <div className="table-wrap"><table><thead><tr><th>Student</th><th>Roll number</th><th>Student ID</th><th>Class</th><th>Subject</th><th>Attendance</th><th>Risk</th><th>Sessions to target</th></tr></thead><tbody>{(risk.students||[]).map(x=><tr key={x.studentId+'-'+x.subjectId}><td>{x.studentName}</td><td>{x.rollNumber}</td><td>{x.studentId}</td><td>{x.className}</td><td>{x.subjectName}</td><td>{x.percentage}% ({x.present}/{x.conducted})</td><td><Status value={x.level}/></td><td>{x.sessionsToTarget}</td></tr>)}{!risk.students?.length&&<Empty col="8" text="No students are currently below the 75% attendance threshold."/ >}</tbody></table></div></div>
+ <div className="panel"><h3>Create a recovery plan</h3><p className="muted">Select a student from the watchlist and add practical, measurable actions. Faculty can create plans only for assigned classes and subjects.</p>
  <form className="form-grid" onSubmit={createPlan}>
- <label>Student ID<input name="studentId" type="number" min="1" required value={form.studentId} onChange={updateForm}/></label>
- <label>Plan title<input name="title" maxLength="120" required value={form.title} onChange={updateForm}/></label>
- <label>Baseline attendance (%)<input name="baselinePercentage" type="number" min="0" max="100" step="0.1" required value={form.baselinePercentage} onChange={updateForm}/></label>
- <label>Target attendance (%)<input name="targetPercentage" type="number" min="75" max="100" step="0.1" required value={form.targetPercentage} onChange={updateForm}/></label>
- <label>Review deadline<input name="dueDate" type="date" min={moneyDate()} required value={form.dueDate} onChange={updateForm}/></label>
- <label className="full">Plan description<textarea name="description" rows="2" maxLength="1000" required value={form.description} onChange={updateForm}/></label>
- <label className="full">Action steps (one per line)<textarea name="actionSteps" rows="4" maxLength="2000" required value={form.actionSteps} onChange={updateForm}/></label>
+ <label>Student ID<input name="student_id" type="number" min="1" required value={form.student_id} onChange={updateForm}/></label>
+ <label>Subject ID (optional)<input name="subject_id" type="number" min="1" value={form.subject_id} onChange={updateForm} placeholder="Leave empty for overall attendance"/></label>
+ <label>Plan title<input name="title" minLength="5" maxLength="120" required value={form.title} onChange={updateForm}/></label>
+ <label>Target attendance (%)<input name="target_percentage" type="number" min="75" max="100" step="0.1" required value={form.target_percentage} onChange={updateForm}/></label>
+ <label>Review deadline<input name="due_date" type="date" min={moneyDate()} required value={form.due_date} onChange={updateForm}/></label>
+ <label className="full">Reason / attendance concern<textarea name="reason" rows="2" minLength="10" maxLength="1000" required value={form.reason} onChange={updateForm}/></label>
+ <label className="full">Action items (one per line, at least two)<textarea name="action_items" rows="4" maxLength="2000" required value={form.action_items} onChange={updateForm}/></label>
  <div className="full"><button className="primary" disabled={busy}>{busy?'Saving…':'Create recovery plan'}</button></div>
  </form></div></>}
- <div className="panel"><div className="panel-head"><h3>{staff?'Recovery plan register':'My recovery plans'}</h3><select value={status} onChange={e=>setStatus(e.target.value)}><option value="ACTIVE">Active</option><option value="PAUSED">Paused</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option><option value="">All plans</option></select></div>
- <div className="intervention-list">{(plans.plans||[]).map(plan=><article className="intervention-card" key={plan.id}><div className="panel-head"><div><h3>{plan.title}</h3><p className="muted">{plan.studentName} · {plan.rollNumber} · {plan.className}</p></div><Status value={plan.status}/></div>
- <p>{plan.description}</p><div className="intervention-metrics"><span>Baseline <b>{plan.baselinePercentage}%</b></span><span>Target <b>{plan.targetPercentage}%</b></span><span>Due <b>{plan.dueDate}</b></span><span>Progress <b>{plan.progressPercentage}%</b></span></div>
+ <div className="panel"><div className="panel-head"><h3>{staff?'Recovery plan register':'My recovery plans'}</h3><select value={status} onChange={e=>setStatus(e.target.value)}><option value="ACTIVE">Active</option><option value="COMPLETED">Completed</option><option value="CANCELLED">Cancelled</option><option value="">All plans</option></select></div>
+ <div className="intervention-list">{(plans.plans||[]).map(plan=><article className="intervention-card" key={plan.id}><div className="panel-head"><div><h3>{plan.title}</h3><p className="muted">{staff?plan.studentName+' · '+plan.rollNumber+' · '+plan.className:plan.subjectName}</p></div><Status value={plan.status}/></div>
+ <p>{plan.reason}</p><div className="intervention-metrics"><span>Current baseline <b>{plan.percentage??'—'}%</b></span><span>Target <b>{plan.targetPercentage}%</b></span><span>Due <b>{plan.dueDate}</b></span><span>Progress <b>{plan.progressPercentage}%</b></span></div>
  <div className="progress-track"><span style={{width:Math.min(100,Math.max(0,plan.progressPercentage))+'%'}}/></div>
- <ul className="action-step-list">{(plan.actionSteps||[]).map((step,i)=><li key={i}>{step}</li>)}</ul>
- {plan.status==='ACTIVE'?<><div className="form-grid"><label>Progress (%)<input type="number" min="0" max="100" value={progress[plan.id]?.percentage??plan.progressPercentage} onChange={e=>updateProgress(plan.id,'percentage',e.target.value)}/></label><label>Progress note<textarea rows="2" maxLength="500" value={progress[plan.id]?.note??plan.progressNote??''} onChange={e=>updateProgress(plan.id,'note',e.target.value)} placeholder="Share completed actions or support needed."/></label></div><div className="review-actions"><button className="primary" disabled={busy} onClick={()=>saveProgress(plan.id)}>Save progress</button>{staff&&<><button className="secondary" disabled={busy} onClick={()=>changeStatus(plan.id,'PAUSED')}>Pause</button><button className="secondary" disabled={busy} onClick={()=>changeStatus(plan.id,'CANCELLED')}>Cancel plan</button></>}</div></>:staff&&plan.status==='PAUSED'?<button className="secondary" disabled={busy} onClick={()=>changeStatus(plan.id,'ACTIVE')}>Resume plan</button>:null}
- <p className="muted">Created by {plan.createdByName} · Last progress update: {plan.lastProgressAt||'Not updated yet'}</p>
+ <div className="action-step-list">{(plan.actionItems||[]).map(item=><label className="intervention-action" key={item.id}><input type="checkbox" checked={completed[plan.id]?.[item.id]??item.completed} disabled={plan.status!=='ACTIVE'||busy} onChange={e=>toggleItem(plan.id,item.id,e.target.checked)}/><span className={(completed[plan.id]?.[item.id]??item.completed)?'completed':''}><b>{item.title}</b>{item.description&&<small>{item.description}</small>}{item.completedAt&&<small>Completed: {item.completedAt}</small>}</span></label>)}</div>
+ {plan.status==='ACTIVE'&&<div className="review-actions"><button className="primary" disabled={busy} onClick={()=>saveProgress(plan)}>Save checklist progress</button>{staff&&<button className="secondary" disabled={busy} onClick={()=>changeStatus(plan.id,'CANCELLED')}>Cancel plan</button>}</div>}
+ {staff&&plan.status==='ACTIVE'&&<div className="form-grid"><label className="full">Faculty outcome note<textarea rows="2" maxLength="500" value={notes[plan.id]||''} onChange={e=>setNotes(old=>({...old,[plan.id]:e.target.value}))} placeholder="Add a note before marking the plan completed."/></label><div className="full"><button className="secondary" disabled={busy||(notes[plan.id]||'').trim().length<5} onClick={()=>changeStatus(plan.id,'COMPLETED')}>Mark plan completed</button></div></div>}
+ <p className="muted">Created by {plan.createdByName||'Faculty'} · Updated {plan.updatedAt||'—'} {plan.facultyNote&&' · Faculty note: '+plan.facultyNote}</p>
  </article>)}{!plans.plans?.length&&<Empty col="1" text="No recovery plans found for this status."/ >}</div></div></>;
 }
 
