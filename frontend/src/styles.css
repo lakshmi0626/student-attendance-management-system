@@ -7,3 +7,12 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 button:disabled{opacity:.6;cursor:not-allowed}
 tbody tr:hover{background:#fafaf7}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+
+/* Student attendance insights */
+.status.critical,.status.at_risk{background:#fff1e9;color:#9a4b22;border:1px solid #f1d1bd}
+.status.on_track{background:#edf5e9;color:#42633d;border:1px solid #d5e5ce}
+.insight-alerts{display:grid;gap:12px;padding-left:20px;margin:14px 0}
+.insight-alerts li{padding:12px 14px;border:1px solid #eee9df;border-radius:10px;background:#fffdf9}
+.insight-alerts li b,.insight-alerts li span{display:block}
+.insight-alerts li span{margin-top:4px;color:#68685f;font-size:13px;line-height:1.5}
