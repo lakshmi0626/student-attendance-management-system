@@ -30,10 +30,17 @@ describe('authentication middleware', () => {
   });
 
   it('rejects a token signed with another secret', () => {
-    const token = jwt.sign({ id: 3, role: 'STUDENT' }, 'different-secret');
-    const res = response();
-    auth({ headers: { authorization: `Bearer ${token}` } }, res, () => {});
-    assert.equal(res.statusCode, 401);
+    const previous = process.env.JWT_SECRET;
+    process.env.JWT_SECRET = secret;
+    try {
+      const token = jwt.sign({ id: 3, role: 'STUDENT' }, 'different-secret');
+      const res = response();
+      auth({ headers: { authorization: `Bearer ${token}` } }, res, () => {});
+      assert.equal(res.statusCode, 401);
+    } finally {
+      if (previous === undefined) delete process.env.JWT_SECRET;
+      else process.env.JWT_SECRET = previous;
+    }
   });
 
   it('attaches verified claims and continues for a valid token', () => {

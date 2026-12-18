@@ -64,7 +64,7 @@ test('normalizes a valid leave application', () => {
 test('rejects malformed, past and reversed date ranges', () => {
   const base = { leave_type: 'PERSONAL', reason: 'Personal family responsibility.' };
   assert.ok(normalizeLeaveApplication({ ...base, start_date: '2026-02-30', end_date: '2026-03-01' }, '2026-02-01').error);
-  assert.ok(normalizeLeaveApplication({ ...base, start_date: '2026-02-01', end_date: '2026-02-02' }, '2026-02-01').error);
+  assert.ok(normalizeLeaveApplication({ ...base, start_date: '2026-01-31', end_date: '2026-02-02' }, '2026-02-01').error);
   assert.ok(normalizeLeaveApplication({ ...base, start_date: '2026-02-05', end_date: '2026-02-04' }, '2026-02-01').error);
 });
 

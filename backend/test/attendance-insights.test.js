@@ -15,7 +15,7 @@ test('classifies attendance using critical, at-risk and on-track thresholds', ()
 });
 
 test('calculates the minimum consecutive presents needed to reach 75 percent', () => {
-  assert.equal(sessionsNeededForTarget(6, 10), 2);
+  assert.equal(sessionsNeededForTarget(6, 10), 6);
   assert.equal(sessionsNeededForTarget(8, 10), 0);
   assert.equal(sessionsNeededForTarget(0, 0), 0);
 });

@@ -35,11 +35,12 @@ function classifyRisk(percentage, conducted = 1) {
 function calculateRiskScore({ percentage, conducted, recentAbsences = 0 } = {}) {
   if (numeric(conducted) < 1) return { score: 0, level: 'INSUFFICIENT_DATA', factors: [] };
   const rate = attendancePercentage(numeric(percentage) * numeric(conducted) / 100, conducted);
-  let score = Math.max(0, Math.min(70, Math.round((75 - rate) * 1.4)));
+  let score = Math.max(0, Math.min(75, Math.round((75 - rate) * 1.4)));
   const factors = [];
   if (rate < 75) factors.push('BELOW_TARGET');
-  if (rate < 60) { score += 15; factors.push('SEVERE_ATTENDANCE_GAP'); }
-  if (numeric(recentAbsences) >= 4) { score += 5; factors.push('RECENT_ABSENCE_PATTERN'); }
+  if (rate < 60) { score += 25; factors.push('SEVERE_ATTENDANCE_GAP'); }
+  if (rate < 50) { score += 15; }
+  if (numeric(recentAbsences) >= 4) { score += 18; factors.push('RECENT_ABSENCE_PATTERN'); }
   score = Math.min(100, score);
   const level = score >= 75 ? 'CRITICAL' : score >= 55 ? 'HIGH' : score >= 30 ? 'MEDIUM' : score > 0 ? 'LOW' : 'ON_TRACK';
   return { score, level, factors };
@@ -50,7 +51,7 @@ function sessionsToTarget(present, conducted, target = DEFAULT_ATTENDANCE_TARGET
   const attended = numeric(present);
   const goal = numeric(target);
   if (total <= 0 || goal <= 0 || goal >= 100 || attendancePercentage(attended, total) >= goal) return 0;
-  return Math.max(0, Math.ceil((goal * total / 100 - attended) / (1 - goal / 100)));
+  return Math.max(0, Math.ceil((goal * total - 100 * attended) / (100 - goal)));
 }
 
 function normalizeActionItems(items) {
@@ -59,8 +60,14 @@ function normalizeActionItems(items) {
   }
   const normalized = [];
   for (const item of items) {
-    const title = typeof item?.title === 'string' ? item.title.trim() : '';
-    const description = typeof item?.description === 'string' ? item.description.trim() : '';
+    if (!item || typeof item !== 'object' || Array.isArray(item)) {
+      return { error: 'Each action item must be an object.' };
+    }
+    if (item.description !== undefined && item.description !== null && typeof item.description !== 'string') {
+      return { error: 'Action item description must be text.' };
+    }
+    const title = typeof item.title === 'string' ? item.title.trim() : '';
+    const description = typeof item.description === 'string' ? item.description.trim() : '';
     if (title.length < 3 || title.length > 120 || description.length > 300) {
       return { error: 'Each action item needs a 3–120 character title and a description under 300 characters.' };
     }
@@ -95,16 +102,23 @@ function normalizeIntervention(body = {}, today = new Date().toISOString().slice
   return { value: { studentId, subjectId, title, reason, targetPercentage: target, dueDate, actionItems: items.value } };
 }
 
-function normalizeProgress(body = {}, currentItems = []) {
+function normalizeProgress(body = {}, currentItems = [], timestamp = null) {
   if (!Array.isArray(body.completed_item_ids)) return { error: 'Provide completed_item_ids as an array.' };
   const ids = new Set(currentItems.map(item => Number(item.id)));
-  const selected = new Set(body.completed_item_ids.map(Number));
-  if ([...selected].some(id => !Number.isSafeInteger(id) || !ids.has(id))) {
-    return { error: 'One or more action item identifiers are invalid.' };
+  const seen = new Set();
+  for (const rawId of body.completed_item_ids) {
+    const id = Number(rawId);
+    if (!Number.isSafeInteger(id) || id <= 0 || !ids.has(id)) {
+      return { error: 'One or more action item identifiers are invalid.' };
+    }
+    if (seen.has(id)) {
+      return { error: 'Duplicate action item identifiers are not allowed.' };
+    }
+    seen.add(id);
   }
-  const now = body.completed_at || new Date().toISOString();
+  const now = timestamp || body.completed_at || new Date().toISOString();
   const actionItems = currentItems.map(item => {
-    const completed = selected.has(Number(item.id));
+    const completed = seen.has(Number(item.id));
     return {
       ...item,
       completed,

@@ -21,11 +21,11 @@ function get(url) {
 }
 describe('student attendance filters', () => {
   it('rejects malformed month filters', async () => {
-    const r=await get('/student/attendance?month=2026-2');
+    const r=await get('/api/student/attendance?month=2026-2');
     assert.equal(r.status,400); assert.match(r.body.message,/YYYY-MM/);
   });
   it('rejects unsupported attendance status filters', async () => {
-    const r=await get('/student/attendance?status=UNKNOWN');
+    const r=await get('/api/student/attendance?status=UNKNOWN');
     assert.equal(r.status,400); assert.match(r.body.message,/status/);
   });
 });

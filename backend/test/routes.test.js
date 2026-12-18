@@ -168,7 +168,6 @@ describe('API routes', () => {
     assert.equal(res.status, 400);
     assert.equal(queried, false);
   });
-=======
 
   it('POST /api/faculty/attendance rejects impossible calendar dates', async () => {
     const token = jwt.sign({ id: 8, role: 'FACULTY' }, process.env.JWT_SECRET);
@@ -178,7 +177,6 @@ describe('API routes', () => {
     assert.equal(res.status, 400);
     assert.equal(queried, false);
   });
-=======
 
   it('GET /api/student/attendance rejects unsupported status filters', async () => {
     const token = jwt.sign({ id: 5, role: 'STUDENT' }, process.env.JWT_SECRET);
@@ -188,7 +186,6 @@ describe('API routes', () => {
     assert.equal(res.status, 400);
     assert.equal(queried, false);
   });
-=======
 
   it('GET /api/student/attendance rejects malformed month filters', async () => {
     const token = jwt.sign({ id: 5, role: 'STUDENT' }, process.env.JWT_SECRET);

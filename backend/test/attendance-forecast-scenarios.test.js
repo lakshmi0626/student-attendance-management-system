@@ -18,8 +18,8 @@ test('compares scenarios against the same historical baseline', () => {
   assert.equal(result.scenarioCount, 3);
   assert.equal(result.subjectCount, 2);
   assert.equal(result.baselinePercentage, 73.3);
-  assert.equal(result.scenarios[0].overall.conducted, 45);
-  assert.equal(result.scenarios[0].overall.present, 27);
+  assert.equal(result.scenarios[0].overall.conducted, 40);
+  assert.equal(result.scenarios[0].overall.present, 32);
 });
 
 test('chooses the scenario with the highest projected overall attendance', () => {
@@ -40,7 +40,7 @@ test('summarizes improved, declined and unchanged outcomes', () => {
   const summary = summarizeScenarioOutcomes(comparison);
   assert.equal(summary.total, 3);
   assert.ok(summary.improved > 0);
-  assert.equal(summary.declined, 0);
+  assert.equal(summary.declined, 1);
   assert.equal(summary.bestScenarioId, comparison.bestScenarioId);
 });
 

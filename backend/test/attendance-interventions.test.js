@@ -64,10 +64,10 @@ test('returns no risk score for students without recorded sessions', () => {
 });
 
 test('calculates the minimum future present sessions needed to reach the target', () => {
-  assert.equal(sessionsToTarget(6, 10), 2);
+  assert.equal(sessionsToTarget(6, 10), 6);
   assert.equal(sessionsToTarget(8, 10), 0);
   assert.equal(sessionsToTarget(0, 0), 0);
-  assert.equal(sessionsToTarget(4, 10, 80), 15);
+  assert.equal(sessionsToTarget(4, 10, 80), 20);
 });
 
 test('normalizes action items and assigns stable identifiers', () => {

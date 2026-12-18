@@ -35,7 +35,7 @@ test('calculates attendance rates without allowing impossible present counts', (
 });
 
 test('calculates minimum future present sessions for the 75 percent target', () => {
-  assert.equal(sessionsNeeded(6, 10), 2);
+  assert.equal(sessionsNeeded(6, 10), 6);
   assert.equal(sessionsNeeded(8, 10), 0);
   assert.equal(sessionsNeeded(0, 0), 0);
 });
