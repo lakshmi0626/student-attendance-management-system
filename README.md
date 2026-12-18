@@ -93,7 +93,11 @@ Apply the SQL migration scripts in `database/migrations/` after `database/schema
 - `2026-12-18-notifications.sql`: In-app notification inbox, staff class/department broadcasts, and automated low-attendance alerts
 - `2026-12-18-audit-logs.sql`: Administrative audit trail with filtering and CSV export
 - `2026-12-18-exam-eligibility.sql`: Hall-ticket eligibility evaluation (>=75% eligible, 65-74.9% condonation, <65% detained) and admin overrides
+- `2026-12-18-qr-checkin-sessions.sql`: Timed self-service attendance check-in codes with on-time grace windows
+- `2026-12-18-guardian-contacts.sql`: Parent/guardian emergency contacts and printable attendance shortage notice logs
 - Bulk Student CSV Import: Dry-run validation preview and transactional student account creation
+- Department & Workload Analytics (`/api/admin/analytics/departments`): Cross-department comparisons, class breakdown, and faculty coverage
+- Student Streaks & Milestones (`/api/student/achievements`, `/api/faculty/class-consistency`): Attendance streaks, punctuality scores, and consistency leaderboard
 
 ## Security and deployment
 Use HTTPS in production, set a unique high-entropy `JWT_SECRET`, restrict `CORS_ORIGIN`, use a least-privilege MySQL account, and never commit `.env`. This starter is suitable for local development and further institution-specific hardening; review privacy, retention, backups, and audit requirements before production deployment.

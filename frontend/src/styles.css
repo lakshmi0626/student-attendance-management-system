@@ -314,3 +314,67 @@ tbody tr:hover{background:#fafaf7}
   color: #4c7546;
   font-weight: 600;
 }
+
+/* Timed check-in codes, department analytics, streaks & badges */
+.checkin-live-card {
+  border: 1px solid #d5e5ce;
+  border-radius: 12px;
+  padding: 16px;
+  background: #f8fbf6;
+  display: grid;
+  gap: 8px;
+}
+.checkin-big-code {
+  font: 800 30px Manrope, monospace;
+  letter-spacing: 6px;
+  color: #42633d;
+  padding: 10px 14px;
+  background: #fff;
+  border: 1px dashed #9aaa91;
+  border-radius: 10px;
+  text-align: center;
+}
+.checkin-code-input {
+  font: 700 20px Manrope, monospace;
+  letter-spacing: 4px;
+  text-transform: uppercase;
+  max-width: 280px;
+}
+.badge-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 14px;
+}
+.badge-card {
+  border: 1px solid #e9e8e1;
+  border-radius: 12px;
+  padding: 16px;
+  background: #fff;
+  display: grid;
+  gap: 8px;
+}
+.badge-card.unlocked {
+  border-color: #cfe0c6;
+  background: #fbfdf9;
+}
+.badge-card.locked {
+  opacity: 0.85;
+}
+.badge-card h4 {
+  margin: 0;
+  font: 700 14px Manrope, sans-serif;
+}
+.status.active,
+.status.healthy {
+  color: #4c7546;
+  background: #edf5e9;
+}
+.status.expired,
+.status.closed {
+  color: #777b71;
+  background: #f0efe9;
+}
+.status.watch {
+  color: #a47731;
+  background: #fbf4e6;
+}
