@@ -378,3 +378,11 @@ tbody tr:hover{background:#fafaf7}
   color: #a47731;
   background: #fbf4e6;
 }
+
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 16px;
+}

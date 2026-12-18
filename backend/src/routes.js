@@ -1037,5 +1037,6 @@ router.patch('/interventions/:id/status',auth,allow('FACULTY','ADMIN'),asyncHand
 
 router.use(require('./routes-extended'));
 router.use(require('./routes-campus'));
+router.use(require('./routes-management'));
 
 module.exports = router;
