@@ -93,3 +93,224 @@ tbody tr:hover{background:#fafaf7}
 .forecast-form input{width:100%;border:1px solid #deded5;border-radius:8px;padding:11px;background:#fff;color:#292b25;font:inherit}
 .forecast-notes{padding-left:20px;display:grid;gap:10px;color:#62665c;font-size:13px;line-height:1.6}
 @media(max-width:620px){.forecast-form{grid-template-columns:1fr}.forecast-form .full{grid-column:auto}}
+
+
+/* Extended campus modules: Timetable, Calendar, Notifications, Exam Eligibility, Audit & Security */
+.sidebar { overflow-y: auto; }
+.nav-badge {
+  margin-left: auto;
+  background: #b64e43;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+.notif-bell-btn {
+  position: relative;
+  border: 1px solid #e9e8e1;
+  background: #fafaf7;
+  color: #536b4a;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+}
+.notif-dot {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #b64e43;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+}
+
+.timetable-today-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
+}
+.timetable-slot-card {
+  border: 1px solid #e8e7df;
+  border-radius: 12px;
+  padding: 15px;
+  background: #fffdf9;
+  display: grid;
+  gap: 8px;
+}
+.timetable-slot-card h4 {
+  margin: 0;
+  font: 700 14px Manrope, sans-serif;
+}
+.today-highlight-row {
+  background: #f5f8f2;
+}
+
+.calendar-grid-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+.calendar-weekdays,
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(110px, 1fr));
+  gap: 8px;
+}
+.calendar-weekdays {
+  margin-bottom: 8px;
+}
+.calendar-weekday-head {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #85887e;
+  padding: 6px 8px;
+}
+.calendar-cell {
+  min-height: 92px;
+  border: 1px solid #ecebe5;
+  border-radius: 10px;
+  padding: 8px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.calendar-cell.blank {
+  background: #fafaf7;
+  border-style: dashed;
+}
+.calendar-cell.weekend {
+  background: #faf9f5;
+}
+.calendar-cell.holiday {
+  background: #fff6f3;
+  border-color: #f0d2c9;
+}
+.calendar-day-num {
+  font-size: 12px;
+  font-weight: 700;
+  color: #46493f;
+}
+.calendar-day-events {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.calendar-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #eff2eb;
+  color: #4e6645;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.calendar-tag.holiday {
+  background: #fbefec;
+  color: #b45c4e;
+}
+.calendar-tag.exam {
+  background: #fbf4e6;
+  color: #a47731;
+}
+.calendar-tag.working_saturday {
+  background: #e9f2f7;
+  color: #366580;
+}
+
+.mini-stat-list {
+  margin-top: 12px;
+}
+.checkbox-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #5a5e54;
+}
+.checkbox-inline input {
+  width: auto;
+}
+.notification-card.unread {
+  border-left: 4px solid #748b69;
+  background: #fcfdf9;
+}
+.notification-card.read {
+  opacity: 0.86;
+}
+
+.status.eligible,
+.status.condoned,
+.status.info,
+.status.admin {
+  color: #4c7546;
+  background: #edf5e9;
+}
+.status.condonation_required,
+.status.provisional,
+.status.warning,
+.status.exam,
+.status.faculty {
+  color: #a47731;
+  background: #fbf4e6;
+}
+.status.detained,
+.status.holiday {
+  color: #b45c4e;
+  background: #fbefec;
+}
+.status.working_saturday,
+.status.event,
+.status.student {
+  color: #366580;
+  background: #e9f2f7;
+}
+
+.audit-json-pre {
+  margin: 0;
+  padding: 12px;
+  border-radius: 8px;
+  background: #f7f6f2;
+  border: 1px solid #e9e8e1;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-x: auto;
+  color: #3b3e35;
+}
+.security-note {
+  margin-top: 16px;
+  line-height: 1.55;
+}
+.password-meter {
+  padding: 12px;
+  border: 1px solid #eae9e3;
+  border-radius: 10px;
+  background: #fafaf7;
+}
+.strength-rules {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 6px;
+  font-size: 11px;
+  color: #85887e;
+}
+.strength-rules li.ok {
+  color: #4c7546;
+  font-weight: 600;
+}

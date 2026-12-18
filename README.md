@@ -80,10 +80,20 @@ npm run build
 
 ## API overview
 - Auth: `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/change-password`
-- Health: `GET /api/health`
-- Admin: `/api/admin/dashboard`, `/api/admin/departments`, `/api/admin/classes`, `/api/admin/subjects`, `/api/admin/faculty`, `/api/admin/students`, `/api/admin/assignments`, `/api/admin/reports`, `/api/admin/reports/summary`
-- Faculty: `/api/faculty/assignments`, `/api/faculty/students`, `/api/faculty/attendance`, `/api/faculty/attendance/:sessionId`, `/api/faculty/sessions`
-- Student: `/api/student/profile`, `/api/student/attendance`, `/api/student/summary`, `/api/student/insights`, `/api/student/forecast`
+- Health: `GET /api/health`, `GET /api/health/ready`
+- Admin: `/api/admin/dashboard`, `/api/admin/departments`, `/api/admin/classes`, `/api/admin/subjects`, `/api/admin/faculty`, `/api/admin/students`, `/api/admin/students/bulk-import`, `/api/admin/students/bulk-template`, `/api/admin/assignments`, `/api/admin/reports`, `/api/admin/reports/summary`, `/api/admin/timetable`, `/api/admin/calendar/events`, `/api/admin/exam-eligibility`, `/api/admin/exam-eligibility/override`, `/api/admin/audit-logs`, `/api/admin/audit-logs/export`, `/api/admin/notifications/scan-low-attendance`
+- Faculty: `/api/faculty/assignments`, `/api/faculty/students`, `/api/faculty/attendance`, `/api/faculty/attendance/:sessionId`, `/api/faculty/sessions`, `/api/faculty/analytics`, `/api/faculty/timetable`, `/api/faculty/correction-requests`
+- Student: `/api/student/profile`, `/api/student/attendance`, `/api/student/summary`, `/api/student/insights`, `/api/student/forecast`, `/api/student/forecast/scenarios`, `/api/student/timetable`, `/api/student/exam-eligibility`, `/api/student/correction-requests`, `/api/student/leave-requests`
+- Shared / Staff: `/api/calendar/events`, `/api/calendar/working-days`, `/api/notifications`, `/api/notifications/read-all`, `/api/staff/announcements`, `/api/staff/leave-requests`, `/api/interventions`
+
+## Extended features & migrations
+Apply the SQL migration scripts in `database/migrations/` after `database/schema.sql`:
+- `2026-12-18-timetable-schedules.sql`: Weekly timetable slots with class, faculty, and room conflict checks
+- `2026-12-18-academic-calendar.sql`: Institutional holidays, exam windows, working Saturdays, and working-days calculator
+- `2026-12-18-notifications.sql`: In-app notification inbox, staff class/department broadcasts, and automated low-attendance alerts
+- `2026-12-18-audit-logs.sql`: Administrative audit trail with filtering and CSV export
+- `2026-12-18-exam-eligibility.sql`: Hall-ticket eligibility evaluation (>=75% eligible, 65-74.9% condonation, <65% detained) and admin overrides
+- Bulk Student CSV Import: Dry-run validation preview and transactional student account creation
 
 ## Security and deployment
 Use HTTPS in production, set a unique high-entropy `JWT_SECRET`, restrict `CORS_ORIGIN`, use a least-privilege MySQL account, and never commit `.env`. This starter is suitable for local development and further institution-specific hardening; review privacy, retention, backups, and audit requirements before production deployment.

@@ -1035,4 +1035,6 @@ router.patch('/interventions/:id/status',auth,allow('FACULTY','ADMIN'),asyncHand
  res.json({id,status:parsed.value.status,message:'Intervention status updated.'});
 }));
 
+router.use(require('./routes-extended'));
+
 module.exports = router;
